@@ -19,3 +19,16 @@ export function catalogoQuery(businessId: string) {
     },
   };
 }
+
+/** Productos activos para la caja (RLS: solo los de su org, un negocio por org). */
+export const catalogoCajaQuery = {
+  queryKey: ["catalogo-caja"] as const,
+  queryFn: async (): Promise<Producto[]> => {
+    const { data, error } = await supabase
+      .from("products")
+      .select("id, nombre, precio, activo")
+      .eq("activo", true);
+    if (error) throw error;
+    return ordenarCatalogo(data.map((p) => ({ ...p, precio: Number(p.precio) })));
+  },
+};
