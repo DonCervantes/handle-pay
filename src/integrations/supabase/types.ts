@@ -883,6 +883,54 @@ export type Database = {
           },
         ]
       }
+      products: {
+        Row: {
+          activo: boolean
+          business_id: string
+          created_at: string
+          id: string
+          nombre: string
+          org_id: string
+          precio: number
+          updated_at: string
+        }
+        Insert: {
+          activo?: boolean
+          business_id: string
+          created_at?: string
+          id?: string
+          nombre: string
+          org_id: string
+          precio: number
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          business_id?: string
+          created_at?: string
+          id?: string
+          nombre?: string
+          org_id?: string
+          precio?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           activo: boolean
