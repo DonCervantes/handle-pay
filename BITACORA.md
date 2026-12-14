@@ -61,6 +61,34 @@ Así se ha trabajado en este repo; síguela para que los dos trabajemos igual.
 
 ---
 
+## 2026-12-14 · HND-121: catálogo de productos en /negocio (rama `hnd-121-catalogo-productos`)
+
+Sale de la rama de HND-120 (PR #8), así que su PR incluye también ese commit.
+
+### Qué cambió
+
+- **Migración** `20261214010000_catalogo_productos.sql`, **ya aplicada**: tabla `products` (nombre, precio y activo por negocio).
+  - Sin nombres repetidos en el mismo negocio (no importan mayúsculas ni espacios).
+  - RLS: leen la caja y la gerencia de la org; escriben solo el dueño y los administradores.
+- **Pantalla:** sección **"Productos"** en `/negocio`, en `src/components/catalogo-productos.tsx`, solo para gerencia.
+  - Permite agregar, editar en la misma fila, apagar ("oculto en la caja") y borrar con confirmación.
+  - Va **fuera del expediente KYB**, para poder cambiar precios en cualquier momento.
+- **Código puro:** `src/lib/productos.ts`, con validación, limpieza de nombre y orden; pruebas en `src/test/productos.test.ts`. La consulta compartida vive en `src/lib/catalogo-data.ts`, y la caja la reutilizará en HND-122.
+- **Tipos:** `types.ts` con la tabla `products`.
+
+### Cómo se verificó
+
+- `supabase/tests/catalogo_productos.sql` contra la base: 7 escenarios, "ERROR: OK".
+- `tsc` y `eslint` sin errores; `vitest`: 175 pruebas pasan.
+- **En el navegador**, como `duena-pey@handle-prueba.mx`: agregar, nombre repetido, precio con 3 decimales, editar precio, apagar y borrar. La base quedó sin productos de prueba.
+- Se corrigió un diseño que aplastaba el campo de nombre en pantallas medianas (ahora usa `flex-wrap`).
+
+### Pendiente
+
+- HND-122 ligará los renglones de la cuenta al producto (`split_bill_items.product_id`) para los reportes de lo más vendido.
+
+---
+
 ## 2026-12-14 · HND-120: modelo de datos de la cuenta dividida (rama `hnd-120-cuenta-dividida`)
 
 Primer ticket de la Fase 7 (cuenta dividida); las decisiones de producto están en
