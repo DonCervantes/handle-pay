@@ -61,6 +61,47 @@ Así se ha trabajado en este repo; síguela para que los dos trabajemos igual.
 
 ---
 
+## 2026-12-14 · HND-120: modelo de datos de la cuenta dividida (rama `hnd-120-cuenta-dividida`)
+
+Primer ticket de la Fase 7 (cuenta dividida); las decisiones de producto están en
+`docs/05-estado-del-proyecto.md`, en el PR de documentación.
+
+### Qué cambió
+
+- **Migración:** `20261214000000_cuenta_dividida.sql`, **ya aplicada** en la base compartida. Es aditiva y no toca datos existentes.
+- **Tablas nuevas:**
+  - `split_bills`: la cuenta, con nombre libre, modo `iguales` / `montos` / `productos`, total y estado `abierta` / `pagada`;
+  - `split_bill_parts`: una parte por persona anónima, con `customer_id` reservado para ligar clientes de Handle más adelante;
+  - `split_bill_items`: renglones de producto.
+- **Cobros:** `charges.split_part_id`. Cada parte se cobra con cobros CoDi normales, y a lo más hay uno pendiente por parte.
+- **Triggers:**
+  - validan que el cobro sea del mismo negocio, que la cuenta siga abierta, que no pase de lo que falta y que no lleve canje de puntos;
+  - la cuenta pasa a `pagada` sola cuando lo pagado llega al total. `registrar_pago_pey()` no cambió.
+- **Funciones (solo `service_role`):**
+  - `crear_cuenta_dividida()`: arma la cuenta y sus partes según el modo; en partes iguales, los centavos que sobran van a las primeras personas;
+  - `agregar_parte_cuenta()`: agrega personas en el modo de montos libres.
+- **RLS:** la caja y la gerencia de la org solo **leen**. Las vistas `split_bills_resumen` y `split_bill_parts_resumen` (`security_invoker`) dan pagado, lo que falta y el cobro pendiente por persona.
+- **Código:** `types.ts` actualizado a mano con el mismo formato que genera Supabase, y la cuenta se publica en tiempo real (`split_bills`).
+
+### Cómo se verificó
+
+- `supabase/tests/cuenta_dividida.sql` corrido contra la base: 11 escenarios, "ERROR: OK".
+- `tsc` sin errores; `vitest`: 164 pruebas pasan.
+- Advisors de seguridad: sin avisos nuevos.
+
+### Pendiente / riesgos
+
+- **Pago tarde de un cobro vencido:** si alguien paga tarde un cobro que ya venció y además pagó el cobro nuevo, la parte queda con excedente; la vista muestra `falta = 0`. Lo tiene que resolver HND-125, cancelando en Pey el cobro vencido o mostrando el excedente para devolverlo.
+- **Siguientes tickets:**
+  - HND-121: catálogo de productos;
+  - HND-122: armar la cuenta en la terminal, llamando `crear_cuenta_dividida` desde una función de servidor con `exigirRol`;
+  - HND-123: cobro por participante, que pone `split_part_id` al crear el cobro;
+  - HND-124: avance en vivo;
+  - HND-125: cuentas abiertas.
+- **Antes de HND-123 hay que decidir:** la comisión de Pey por cobro, demo o producción, y la prueba del cobro al celular con dinero real.
+
+---
+
 ## 2026-11-08 · Pulido de la demo y evidencia de cobro real en el video (T21–T24)
 
 - Estado al empezar: todo T1–T20 en `main` (PRs #1–#4), CI verde, video en el release `demo-video-2026-11-08`.

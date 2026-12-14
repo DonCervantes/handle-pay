@@ -216,6 +216,7 @@ export type Database = {
           org_id: string
           paid_at: string | null
           pey_charge_id: string | null
+          split_part_id: string | null
           tipo: Database["public"]["Enums"]["tipo_cobro"]
           updated_at: string
         }
@@ -232,6 +233,7 @@ export type Database = {
           org_id: string
           paid_at?: string | null
           pey_charge_id?: string | null
+          split_part_id?: string | null
           tipo: Database["public"]["Enums"]["tipo_cobro"]
           updated_at?: string
         }
@@ -248,6 +250,7 @@ export type Database = {
           org_id?: string
           paid_at?: string | null
           pey_charge_id?: string | null
+          split_part_id?: string | null
           tipo?: Database["public"]["Enums"]["tipo_cobro"]
           updated_at?: string
         }
@@ -278,6 +281,20 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "charges_split_part_id_fkey"
+            columns: ["split_part_id"]
+            isOneToOne: false
+            referencedRelation: "split_bill_parts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "charges_split_part_id_fkey"
+            columns: ["split_part_id"]
+            isOneToOne: false
+            referencedRelation: "split_bill_parts_resumen"
             referencedColumns: ["id"]
           },
         ]
@@ -904,6 +921,198 @@ export type Database = {
           },
         ]
       }
+      split_bill_items: {
+        Row: {
+          bill_id: string
+          cantidad: number
+          created_at: string
+          descripcion: string
+          id: string
+          org_id: string
+          part_id: string | null
+          precio_unitario: number
+        }
+        Insert: {
+          bill_id: string
+          cantidad?: number
+          created_at?: string
+          descripcion: string
+          id?: string
+          org_id: string
+          part_id?: string | null
+          precio_unitario: number
+        }
+        Update: {
+          bill_id?: string
+          cantidad?: number
+          created_at?: string
+          descripcion?: string
+          id?: string
+          org_id?: string
+          part_id?: string | null
+          precio_unitario?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "split_bill_items_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "split_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_items_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "split_bills_resumen"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_items_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_items_part_id_fkey"
+            columns: ["part_id"]
+            isOneToOne: false
+            referencedRelation: "split_bill_parts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_items_part_id_fkey"
+            columns: ["part_id"]
+            isOneToOne: false
+            referencedRelation: "split_bill_parts_resumen"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      split_bill_parts: {
+        Row: {
+          bill_id: string
+          created_at: string
+          customer_id: string | null
+          id: string
+          monto: number
+          numero: number
+          org_id: string
+        }
+        Insert: {
+          bill_id: string
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          monto: number
+          numero: number
+          org_id: string
+        }
+        Update: {
+          bill_id?: string
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          monto?: number
+          numero?: number
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "split_bill_parts_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "split_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_parts_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "split_bills_resumen"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_parts_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_parts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      split_bills: {
+        Row: {
+          business_id: string
+          cajero_id: string | null
+          created_at: string
+          estado: Database["public"]["Enums"]["estado_cuenta"]
+          id: string
+          modo: Database["public"]["Enums"]["modo_division"]
+          nombre: string
+          org_id: string
+          paid_at: string | null
+          total: number
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          cajero_id?: string | null
+          created_at?: string
+          estado?: Database["public"]["Enums"]["estado_cuenta"]
+          id?: string
+          modo: Database["public"]["Enums"]["modo_division"]
+          nombre: string
+          org_id: string
+          paid_at?: string | null
+          total: number
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          cajero_id?: string | null
+          created_at?: string
+          estado?: Database["public"]["Enums"]["estado_cuenta"]
+          id?: string
+          modo?: Database["public"]["Enums"]["modo_division"]
+          nombre?: string
+          org_id?: string
+          paid_at?: string | null
+          total?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "split_bills_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bills_cajero_id_fkey"
+            columns: ["cajero_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bills_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suppliers: {
         Row: {
           created_at: string
@@ -1097,11 +1306,92 @@ export type Database = {
           },
         ]
       }
+      split_bill_parts_resumen: {
+        Row: {
+          bill_id: string | null
+          cobro_pendiente_id: string | null
+          falta: number | null
+          id: string | null
+          monto: number | null
+          numero: number | null
+          org_id: string | null
+          pagado: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "split_bill_parts_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "split_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_parts_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "split_bills_resumen"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_parts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      split_bills_resumen: {
+        Row: {
+          asignado: number | null
+          business_id: string | null
+          cajero_id: string | null
+          created_at: string | null
+          estado: Database["public"]["Enums"]["estado_cuenta"] | null
+          falta: number | null
+          id: string | null
+          modo: Database["public"]["Enums"]["modo_division"] | null
+          nombre: string | null
+          org_id: string | null
+          pagado: number | null
+          paid_at: string | null
+          personas: number | null
+          personas_pagadas: number | null
+          total: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "split_bills_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bills_cajero_id_fkey"
+            columns: ["cajero_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bills_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       aplicar_canje: {
         Args: { _charge_id: string; _puntos: number }
         Returns: number
+      }
+      agregar_parte_cuenta: {
+        Args: { _bill_id: string; _monto: number; _org_id: string }
+        Returns: string
       }
       asignar_cliente_cobro: {
         Args: { _charge_id: string; _customer_id: string }
@@ -1119,6 +1409,20 @@ export type Database = {
         Returns: boolean
       }
       cliente_por_email: { Args: { _email: string }; Returns: string }
+      crear_cuenta_dividida: {
+        Args: {
+          _business_id: string
+          _cajero_id: string
+          _modo: Database["public"]["Enums"]["modo_division"]
+          _montos?: number[]
+          _nombre: string
+          _org_id: string
+          _personas?: number
+          _productos?: Json
+          _total?: number
+        }
+        Returns: string
+      }
       current_org_id: { Args: never; Returns: string }
       expirar_puntos_inactivos: {
         Args: { _business_id: string; _customer_id: string }
@@ -1149,6 +1453,7 @@ export type Database = {
         Args: { _compras: number }
         Returns: Database["public"]["Enums"]["nivel_cliente"]
       }
+      pagado_parte: { Args: { _part_id: string }; Returns: number }
       puntos_reservados: { Args: { _charge_id: string }; Returns: number }
       registrar_pago_pey: {
         Args: {
@@ -1185,9 +1490,11 @@ export type Database = {
         | "otro"
       decision_kyb: "aprobado" | "rechazado"
       estado_cobro: "pendiente" | "pagado" | "expirado" | "cancelado"
+      estado_cuenta: "abierta" | "pagada"
       estado_cuenta_pey: "en_registro" | "activa" | "suspendida" | "error"
       estado_documento: "pendiente" | "validado" | "rechazado"
       estado_kyb: "borrador" | "en_revision" | "aprobado" | "rechazado"
+      modo_division: "iguales" | "montos" | "productos"
       nivel_cliente: "nuevo" | "confianza" | "vip"
       tipo_cobro: "qr" | "push"
       tipo_documento_kyb:
@@ -1336,9 +1643,11 @@ export const Constants = {
       ],
       decision_kyb: ["aprobado", "rechazado"],
       estado_cobro: ["pendiente", "pagado", "expirado", "cancelado"],
+      estado_cuenta: ["abierta", "pagada"],
       estado_cuenta_pey: ["en_registro", "activa", "suspendida", "error"],
       estado_documento: ["pendiente", "validado", "rechazado"],
       estado_kyb: ["borrador", "en_revision", "aprobado", "rechazado"],
+      modo_division: ["iguales", "montos", "productos"],
       nivel_cliente: ["nuevo", "confianza", "vip"],
       tipo_cobro: ["qr", "push"],
       tipo_documento_kyb: [
