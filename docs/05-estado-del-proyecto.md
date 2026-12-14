@@ -167,6 +167,37 @@ Código listo de HND-050 a 053; **ningún ticket con ✅** hasta aplicar la migr
 | HND-005 | Preset Cloudflare; verificar que ningún secreto entre al bundle |
 | HND-062 | Deploy: Site URL y Redirect URLs en Supabase, SMTP propio, webhook de Pey con su secreto, verificar un pago real y rotar llaves |
 
+### Fase 7 · Cuenta dividida (en evaluación, 2026-12-14)
+
+Idea: en la terminal de cobro, una cuenta se divide entre varias personas y se genera un cobro CoDi por participante. La terminal muestra quién ya pagó y cuánto falta, sin sumar comprobantes a mano. Reutiliza el motor actual: cada parte es un `charge` normal que se concilia con `registrar_pago_pey()`.
+
+**Decisiones tomadas:**
+
+- **Formas de dividir:** por producto, en partes iguales o por montos libres. El cajero elige en cada cuenta.
+- **Productos:** catálogo del negocio más captura libre en el momento. El catálogo va en una sección "Productos" de `/negocio`, editable en cualquier momento. **No va en el KYB**, porque el expediente se congela al enviarse a revisión. Se puede sugerir como paso opcional al terminar el alta.
+- **Cómo paga cada participante:** QR en la terminal o cobro a su celular (CoDi push); elige cada quien.
+- **Identificación:** participantes anónimos ("Persona 1, 2…"). El teléfono se usa solo para el cobro al celular y no se guarda. El modelo de datos debe permitir ligar después a clientes de Handle.
+- **Puntos de lealtad:** no aplican en cuentas divididas en esta versión (llegan con la liga a clientes de Handle).
+- **Si alguien no paga:** la cuenta se queda abierta hasta completarse. Si el cobro de un participante vence, se le genera uno nuevo por lo que le falta. La caja tiene una lista de "Cuentas abiertas".
+- **Tipo de negocio:** cualquiera. El nombre de la cuenta es texto libre ("Mesa 4", "Pastel de Lupita") y puede haber varias abiertas a la vez.
+
+**Por decidir antes de crear tickets:**
+
+- **Comisión de Pey por cobro:** dividir multiplica los cobros (una cuenta de $300 entre 5 son 5 cobros). Hay que confirmar si sigue conviniendo con montos chicos. Se relaciona con HND-117.
+- **Destino:** ¿demo con el simulador (`mock`) o producción con Pey real desde el inicio?
+- **Push sin sandbox:** el CoDi push solo se puede probar con Pey real y $0.01.
+
+**Tickets tentativos (numeración por confirmar):**
+
+| Ticket | Qué es |
+|---|---|
+| HND-120 | Modelo de datos: cuenta, partes (participantes) y renglones de producto, con RLS por `org_id`; cada parte apunta a un `charge` |
+| HND-121 | Catálogo de productos en `/negocio` (alta, precio, activo) |
+| HND-122 | Terminal: armar la cuenta (catálogo más captura libre) y elegir cómo dividir |
+| HND-123 | Cobro por participante: QR en pantalla o CoDi push por teléfono, sin guardar el número |
+| HND-124 | Avance en vivo: quién pagó y cuánto falta, conciliado por webhook o consulta a Pey |
+| HND-125 | Cuentas abiertas: lista en la caja y nuevo cobro cuando vence la parte de alguien |
+
 ### Futuros (HND-100 a 117)
 
 Están en el backlog. Los que surgieron al construir:
@@ -176,6 +207,14 @@ Están en el backlog. Los que surgieron al construir:
 - **HND-115:** mover el pin a mano.
 - **HND-116:** job programado que llame `vencer_cobros_pendientes()` sin argumento. La función ya existe.
 - **HND-117:** registrar las comisiones de Pey.
+- **Facturas que se concilian solas (pospuesto el 2026-12-14):**
+  - **Idea:** un cobro CoDi por factura. Cada pago actualiza el saldo de esa factura y detiene sus recordatorios.
+  - **Pendiente de definir:**
+    - qué es "factura": CFDI timbrado (requiere PAC y el CSD del negocio), nota de cobro interna, o ligar CFDI emitidos en otro sistema;
+    - quién la recibe;
+    - si se aceptan abonos;
+    - canal y frecuencia de los recordatorios (WhatsApp, correo o SMS);
+    - cómo se crean (a mano, importando XML o desde la API v1).
 
 ### Pendientes fuera de tickets
 
