@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/status-badge";
+import { ArmarCuenta, CuentaAbierta } from "@/components/armar-cuenta";
 import {
   buscarCliente,
   cancelarCobro,
@@ -92,6 +93,8 @@ function Caja() {
   const estadoFn = useServerFn(estadoCaja);
   const estado = useQuery({ queryKey: ["estado-caja"], queryFn: () => estadoFn() });
   const [activo, setActivo] = useState<CobroActivo | null>(null);
+  const [vista, setVista] = useState<"cobro" | "cuenta">("cobro");
+  const [cuentaAbierta, setCuentaAbierta] = useState<string | null>(null);
 
   if (estado.isPending) {
     return (
@@ -122,7 +125,41 @@ function Caja() {
       ) : activo ? (
         <CobroEnCurso cobro={activo} simulador={e.simulador} onTerminar={() => setActivo(null)} />
       ) : (
-        <NuevoCobro onCreado={setActivo} />
+        <>
+          <div
+            className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+            role="tablist"
+            aria-label="Tipo de cobro"
+          >
+            {(
+              [
+                { valor: "cobro", titulo: "Un cobro" },
+                { valor: "cuenta", titulo: "Cuenta dividida" },
+              ] as const
+            ).map((o) => (
+              <button
+                key={o.valor}
+                type="button"
+                role="tab"
+                aria-selected={vista === o.valor}
+                onClick={() => setVista(o.valor)}
+                className={cn(
+                  "rounded-lg px-3 py-2 text-sm font-medium",
+                  vista === o.valor ? "bg-background shadow-sm" : "text-muted-foreground",
+                )}
+              >
+                {o.titulo}
+              </button>
+            ))}
+          </div>
+          {vista === "cobro" ? (
+            <NuevoCobro onCreado={setActivo} />
+          ) : cuentaAbierta ? (
+            <CuentaAbierta cuentaId={cuentaAbierta} onNueva={() => setCuentaAbierta(null)} />
+          ) : (
+            <ArmarCuenta onCreada={setCuentaAbierta} />
+          )}
+        </>
       )}
       <CobrosDeHoy />
     </>

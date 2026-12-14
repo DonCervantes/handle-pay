@@ -979,6 +979,7 @@ export type Database = {
           org_id: string
           part_id: string | null
           precio_unitario: number
+          product_id: string | null
         }
         Insert: {
           bill_id: string
@@ -989,6 +990,7 @@ export type Database = {
           org_id: string
           part_id?: string | null
           precio_unitario: number
+          product_id?: string | null
         }
         Update: {
           bill_id?: string
@@ -999,6 +1001,7 @@ export type Database = {
           org_id?: string
           part_id?: string | null
           precio_unitario?: number
+          product_id?: string | null
         }
         Relationships: [
           {
@@ -1034,6 +1037,13 @@ export type Database = {
             columns: ["part_id"]
             isOneToOne: false
             referencedRelation: "split_bill_parts_resumen"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "split_bill_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
             referencedColumns: ["id"]
           },
         ]

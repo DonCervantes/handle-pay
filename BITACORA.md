@@ -61,6 +61,46 @@ Así se ha trabajado en este repo; síguela para que los dos trabajemos igual.
 
 ---
 
+## 2026-12-14 · HND-122: armar la cuenta dividida en la caja (rama `hnd-122-armar-cuenta`)
+
+Sale de la rama de HND-121 (PR #9), que a su vez sale de HND-120 (PR #8).
+
+### Qué cambió
+
+- **Migración** `20261214020000_renglones_con_producto.sql`, **ya aplicada**:
+  - `split_bill_items.product_id` liga el renglón a su producto del catálogo (null si se escribió a mano; `on delete set null`);
+  - `crear_cuenta_dividida()` acepta `producto_id` por renglón y valida que sea del mismo negocio.
+- **Caja:** selector **"Un cobro / Cuenta dividida"** en `/caja`, con el componente `src/components/armar-cuenta.tsx`.
+  - Nombre libre, catálogo en botones más captura libre, cantidades con +/−.
+  - Tres formas de dividir:
+    - partes iguales, eligiendo el número de personas;
+    - montos libres, escribiendo los que ya se conocen y mostrando lo que falta por repartir;
+    - por producto, eligiendo de quién es cada cosa.
+  - Vista previa de cuánto paga cada quien. Al abrir la cuenta se muestra su resumen.
+- **Servidor:** `src/lib/cuentas.functions.ts` → `crearCuentaDividida`.
+  - Usa `exigirRol(ROLES_CAJA)` y solo deja cobrar a negocios aprobados y activos.
+  - Toma org, negocio y cajero de la sesión y llama `crear_cuenta_dividida` como service_role.
+  - Los errores de regla de la base (23514) se muestran tal cual.
+- **Lógica pura:** `src/lib/cuenta-dividida.ts`, el mismo reparto en centavos que la base, con 18 pruebas.
+- **Catálogo de la caja:** `catalogoCajaQuery` en `src/lib/catalogo-data.ts`, solo productos activos.
+
+### Cómo se verificó
+
+- `supabase/tests/renglones_con_producto.sql`: 5 escenarios, "ERROR: OK".
+- `tsc` sin errores; `vitest`: 193 pruebas pasan.
+- **En el navegador, tamaño celular**, como `duena-pey@handle-prueba.mx`:
+  - cuenta por producto: persona 1 con 2 tacos y persona 2 con refresco del catálogo más agua escrita a mano. La caja avisa si una persona se queda sin productos. En la base, los renglones quedaron ligados a su producto y persona;
+  - cuenta por montos libres: total de $300, persona 1 con $100 y $200 por repartir.
+  - Al final se borraron las cuentas y productos de prueba.
+
+### Pendiente
+
+- **HND-123:** cobro por persona (QR o push) desde la cuenta abierta. Hoy la pantalla dice que llega en la siguiente actualización.
+- **HND-125:** lista de cuentas abiertas. Hoy, si se sale de la caja, la cuenta queda guardada pero no hay pantalla para retomarla.
+- **Antes de HND-123 hay que decidir:** la comisión de Pey por cobro, demo o producción, y la prueba del cobro al celular con dinero real.
+
+---
+
 ## 2026-12-14 · HND-121: catálogo de productos en /negocio (rama `hnd-121-catalogo-productos`)
 
 Sale de la rama de HND-120 (PR #8), así que su PR incluye también ese commit.
