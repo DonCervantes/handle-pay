@@ -36,7 +36,7 @@ const marcaDe = (id) => marcas?.escenas?.[id] ?? marcas?.[id] ?? (Array.isArray(
 // Enlaces (o copias) en public/media: Remotion sirve solo lo que está en su carpeta pública.
 rmSync(join(DIR_PUBLICO, "media"), { recursive: true, force: true });
 mkdirSync(join(DIR_PUBLICO, "media"), { recursive: true });
-copyFileSync(join(DIR_VIDEO, "..", "public", "handle-logo.svg"), join(DIR_PUBLICO, "handle-logo.svg"));
+copyFileSync(join(DIR_VIDEO, "..", "public", "handle-logo.png"), join(DIR_PUBLICO, "handle-logo.png"));
 function publicar(origen) {
   const destino = join(DIR_PUBLICO, "media", basename(origen));
   try {

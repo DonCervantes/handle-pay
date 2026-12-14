@@ -29,7 +29,7 @@ import {
   type Video,
 } from "./plan";
 
-// Colores de la app (src/styles.css y public/handle-logo.svg).
+// Colores de la app (src/styles.css y public/handle-logo.png).
 export const COLOR = {
   fondo: "#f5f2ea",
   crema: "#ece6d8",
@@ -381,7 +381,7 @@ function Cierre(_: { escena: Escena }) {
   return (
     <AbsoluteFill style={{ backgroundColor: COLOR.fondo, justifyContent: "center", alignItems: "center" }}>
       <Img
-        src={staticFile("handle-logo.svg")}
+        src={staticFile("handle-logo.png")}
         style={{ width: 760, opacity: logo, transform: `translateY(${(1 - logo) * 40}px) scale(${0.94 + logo * 0.06})` }}
       />
       <div style={{ marginTop: 56, display: "flex", flexDirection: "column", gap: 22, alignItems: "center" }}>
