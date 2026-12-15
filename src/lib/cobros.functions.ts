@@ -8,6 +8,7 @@ import {
   MONTO_MAXIMO,
   VIGENCIA_COBRO_SEG,
   cobroParaCerrar,
+  cobroVencido,
   conceptoCobro,
   validarClabe,
 } from "./codi";
@@ -63,6 +64,45 @@ async function cerrarCobro(db: Admin, cobroId: string, estado: "cancelado" | "ex
   const { data, error } = await db.rpc("cerrar_cobro", { _charge_id: cobroId, _estado: estado });
   if (error) throw new Error(error.message);
   return data;
+}
+
+/**
+ * HND-123: revisa la parte de una cuenta dividida antes de cobrarla. Si tiene un cobro
+ * pendiente que ya venció, lo cierra (atómico, como en la caja); si sigue vigente,
+ * avisa. Devuelve el concepto del cobro: "Persona 2 · Mesa 4".
+ */
+async function prepararCobroDeParte(db: Admin, partId: string, orgId: string) {
+  const { data: parte } = await db
+    .from("split_bill_parts_resumen")
+    .select("numero, falta, cobro_pendiente_id, bill_id")
+    .eq("id", partId)
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (!parte?.bill_id) throw new Error("No encontramos a esa persona en la cuenta.");
+  const { data: cuenta } = await db
+    .from("split_bills")
+    .select("nombre, estado")
+    .eq("id", parte.bill_id)
+    .single();
+  if (cuenta?.estado !== "abierta") throw new Error("Esa cuenta ya está pagada.");
+  if (!(Number(parte.falta) > 0)) throw new Error(`La persona ${parte.numero} ya pagó.`);
+
+  if (parte.cobro_pendiente_id) {
+    const { data: previo } = await db
+      .from("charges")
+      .select("created_at")
+      .eq("id", parte.cobro_pendiente_id)
+      .single();
+    if (previo && cobroVencido(previo.created_at)) {
+      await cerrarCobro(db, parte.cobro_pendiente_id, "expirado");
+    } else {
+      throw new Error(
+        `La persona ${parte.numero} ya tiene un cobro en curso. Cancélalo o espera a que venza.`,
+      );
+    }
+  }
+  // Persona primero: CoDi recorta el concepto a 40 caracteres.
+  return `Persona ${parte.numero} · ${cuenta.nombre}`.slice(0, 60);
 }
 
 /**
@@ -212,7 +252,13 @@ export const crearCobro = createServerFn({ method: "POST" })
         // HND-042 / HND-043: cliente identificado y puntos que usa como descuento.
         clienteEmail: z.string().trim().toLowerCase().email().max(255).optional(),
         puntosCanje: z.number().int("Los puntos se usan en número entero.").positive().optional(),
+        // HND-123: cobro de una persona de una cuenta dividida (sin cliente ni puntos).
+        splitPartId: z.string().uuid().optional(),
       })
+      .refine(
+        (d) => !d.splitPartId || (!d.clienteEmail && !d.puntosCanje),
+        "En una cuenta dividida no se usan puntos.",
+      )
       .refine(
         (d) => d.tipo === "qr" || !!d.telefono,
         "Para cobrar por push escribe el celular del cliente.",
@@ -248,6 +294,13 @@ export const crearCobro = createServerFn({ method: "POST" })
       throw new Error("La cuenta de cobro del negocio aún no está activa.");
     }
 
+    // HND-123: si es la parte de una cuenta dividida, el concepto dice de quién es y un
+    // cobro anterior ya vencido se cierra para poder crear el nuevo.
+    let detalle = data.detalle;
+    if (data.splitPartId) {
+      detalle = await prepararCobroDeParte(db, data.splitPartId, perfil.org_id!);
+    }
+
     // HND-042: liga el cliente por correo (lo crea si aún no existe, sin cuenta).
     let cliente: { id: string; nivel: Nivel } | null = null;
     if (data.clienteEmail) {
@@ -275,10 +328,15 @@ export const crearCobro = createServerFn({ method: "POST" })
         monto: data.monto,
         tipo: data.tipo,
         idempotency_key: data.idempotencyKey,
+        // El trigger valida negocio, cuenta abierta y que no pase de lo que falta.
+        split_part_id: data.splitPartId ?? null,
       })
       .select("id, created_at")
       .single();
     if (error) {
+      if (error.code === "23514") throw new Error(error.message);
+      if (error.code === "23505" && data.splitPartId)
+        throw new Error("Esta persona ya tiene un cobro en curso.");
       if (error.code === "23505")
         throw new Error("Este cobro ya se había creado. Revisa la lista de cobros de hoy.");
       console.error("crearCobro", error);
@@ -323,7 +381,7 @@ export const crearCobro = createServerFn({ method: "POST" })
     const datos = {
       cuentaId: cuenta.pey_bank_account_id,
       monto: neto,
-      concepto: conceptoCobro(negocio.nombre_comercial, data.detalle),
+      concepto: conceptoCobro(negocio.nombre_comercial, detalle),
       vigenciaSeg: VIGENCIA_COBRO_SEG,
       cobroId: cobro.id,
     };

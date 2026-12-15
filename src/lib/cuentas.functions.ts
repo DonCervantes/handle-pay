@@ -87,3 +87,32 @@ export const crearCuentaDividida = createServerFn({ method: "POST" })
     }
     return { cuentaId };
   });
+
+/**
+ * HND-123: en una cuenta por montos libres, agrega a una persona con lo que pone.
+ * La base no deja repartir más que el total (agregar_parte_cuenta, solo service_role).
+ */
+export const agregarParteCuenta = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ cuentaId: z.string().uuid(), monto: pesos }).parse(d))
+  .handler(async ({ data, context }) => {
+    const perfil = await exigirRol(
+      context.supabase,
+      context.userId,
+      ROLES_CAJA,
+      "No tienes permiso para cobrar.",
+    );
+    const db = await admin();
+    const { data: parteId, error } = await db.rpc("agregar_parte_cuenta", {
+      _org_id: perfil.org_id!,
+      _bill_id: data.cuentaId,
+      _monto: data.monto,
+    });
+    if (error || !parteId) {
+      console.error("agregar_parte_cuenta", error);
+      throw new Error(
+        error?.code === ERROR_DE_REGLA ? error.message : "No pudimos agregar a la persona.",
+      );
+    }
+    return { parteId };
+  });

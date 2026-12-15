@@ -588,6 +588,18 @@ function EstadoDelExpediente({
           >
             <p className="font-medium">Necesitamos que corrijas algo:</p>
             <p className="mt-1">{ultimaRevision.notas}</p>
+            {documentos.some((d) => d.estado === "rechazado") && (
+              // HND-114: la red marcó qué documentos volver a subir.
+              <p className="mt-2">
+                Vuelve a subir:{" "}
+                {DOCUMENTOS.filter((x) =>
+                  documentos.some((d) => d.tipo === x.tipo && d.estado === "rechazado"),
+                )
+                  .map((x) => x.etiqueta)
+                  .join(", ")}
+                .
+              </p>
+            )}
           </div>
         )}
 

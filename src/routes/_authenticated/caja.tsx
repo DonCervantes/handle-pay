@@ -23,7 +23,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/status-badge";
-import { ArmarCuenta, CuentaAbierta } from "@/components/armar-cuenta";
+import { ArmarCuenta } from "@/components/armar-cuenta";
+import {
+  CuentaAbierta,
+  CuentasAbiertas,
+  cuentaKey,
+  type CobroDePersona,
+} from "@/components/cuenta-abierta";
 import {
   buscarCliente,
   cancelarCobro,
@@ -72,7 +78,18 @@ type CobroActivo = {
   conCliente: boolean;
   tipo: "qr" | "push";
   telefono?: string;
+  /** HND-123: cobro de una persona de una cuenta dividida ("Persona 2 · Mesa 4"). */
+  etiqueta?: string;
 };
+
+/** El cobro de una persona es un cobro normal sin cliente ni puntos. */
+const cobroDePersona = (c: CobroDePersona): CobroActivo => ({
+  ...c,
+  descuento: 0,
+  neto: c.monto,
+  puntosAGanar: 0,
+  conCliente: false,
+});
 
 type ClienteEncontrado = {
   email: string;
@@ -90,6 +107,7 @@ function inicioDelDia() {
 }
 
 function Caja() {
+  const qc = useQueryClient();
   const estadoFn = useServerFn(estadoCaja);
   const estado = useQuery({ queryKey: ["estado-caja"], queryFn: () => estadoFn() });
   const [activo, setActivo] = useState<CobroActivo | null>(null);
@@ -123,7 +141,15 @@ function Caja() {
       {!e.listo ? (
         <CajaNoLista motivo={e.motivo} />
       ) : activo ? (
-        <CobroEnCurso cobro={activo} simulador={e.simulador} onTerminar={() => setActivo(null)} />
+        <CobroEnCurso
+          cobro={activo}
+          simulador={e.simulador}
+          onTerminar={() => {
+            // Si era de una cuenta dividida, regresa a la cuenta con su avance al día.
+            if (cuentaAbierta) void qc.invalidateQueries({ queryKey: cuentaKey(cuentaAbierta) });
+            setActivo(null);
+          }}
+        />
       ) : (
         <>
           <div
@@ -155,9 +181,16 @@ function Caja() {
           {vista === "cobro" ? (
             <NuevoCobro onCreado={setActivo} />
           ) : cuentaAbierta ? (
-            <CuentaAbierta cuentaId={cuentaAbierta} onNueva={() => setCuentaAbierta(null)} />
+            <CuentaAbierta
+              cuentaId={cuentaAbierta}
+              onCobrar={(c) => setActivo(cobroDePersona(c))}
+              onNueva={() => setCuentaAbierta(null)}
+            />
           ) : (
-            <ArmarCuenta onCreada={setCuentaAbierta} />
+            <>
+              <CuentasAbiertas onAbrir={setCuentaAbierta} />
+              <ArmarCuenta onCreada={setCuentaAbierta} />
+            </>
           )}
         </>
       )}
@@ -619,6 +652,7 @@ function CobroEnCurso({
         role="status"
       >
         <CheckCircle2 className="size-16 text-success" />
+        {cobro.etiqueta && <p className="text-sm text-muted-foreground">{cobro.etiqueta}</p>}
         <p className="text-2xl font-bold">¡Pagado!</p>
         <p className="text-4xl font-bold tabular-nums">{formatMXN(cobro.neto)}</p>
         <DetallePuntos cobro={cobro} pagado />
@@ -628,7 +662,7 @@ function CobroEnCurso({
           </p>
         )}
         <Button className="mt-2 h-12 w-full max-w-xs text-base" onClick={onTerminar}>
-          Nuevo cobro
+          {cobro.etiqueta ? "Volver a la cuenta" : "Nuevo cobro"}
         </Button>
       </Card>
     );
@@ -648,7 +682,7 @@ function CobroEnCurso({
               : " Sus puntos se le devuelven en cuanto el cobro se cierre.")}
         </p>
         <Button className="h-12 w-full max-w-xs text-base" onClick={onTerminar}>
-          Nuevo cobro
+          {cobro.etiqueta ? "Volver a la cuenta" : "Nuevo cobro"}
         </Button>
       </Card>
     );
@@ -659,6 +693,7 @@ function CobroEnCurso({
   return (
     <Card className="flex flex-col items-center gap-4 p-6 text-center shadow-card">
       <div>
+        {cobro.etiqueta && <p className="text-sm text-muted-foreground">{cobro.etiqueta}</p>}
         <p className="text-4xl font-bold tabular-nums">{formatMXN(cobro.neto)}</p>
         {cobro.descuento > 0 && (
           <p className="mt-1 text-sm text-muted-foreground">

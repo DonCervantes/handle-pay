@@ -97,6 +97,9 @@ function put(nombre, valor) {
   return new Promise((resolver) => {
     const hijo = spawn(bin, [...base, "secret", "put", nombre, "--name", worker], {
       stdio: ["pipe", "ignore", "pipe"],
+      // En Windows npx es npx.cmd: sin shell, spawn falla con ENOENT. Los argumentos no
+      // llevan espacios y el valor del secreto viaja por stdin, no por la línea de comandos.
+      shell: process.platform === "win32",
     });
     let err = "";
     hijo.stderr.on("data", (d) => (err += d));

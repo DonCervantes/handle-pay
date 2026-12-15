@@ -192,6 +192,25 @@ Pendiente antes de producción:
 
 ---
 
+## FASE 7 — Cuenta dividida `caja` `pagos`
+
+Decisiones de producto en [`05-estado-del-proyecto.md`](05-estado-del-proyecto.md). Cada persona se cobra con un cobro CoDi normal ligado a su parte (`charges.split_part_id`).
+
+### ✅ HND-120 · Modelo de datos de la cuenta dividida
+Cuentas, partes por persona anónima y renglones de producto, con RLS por `org_id`; la cuenta se cierra sola al completarse.
+### ✅ HND-121 · Catálogo de productos en /negocio
+Alta, precio y activo; fuera del expediente KYB.
+### ✅ HND-122 · Armar la cuenta en la caja
+Catálogo más captura libre; partes iguales, montos libres o por producto, con vista previa.
+### ✅ HND-123 · Cobro por persona
+QR o CoDi push por teléfono (sin guardarlo); cancelar y recobrar si vence. **Falta:** prueba real de $0.01 con Pey.
+### ✅ HND-124 · Avance en vivo
+Pagado / Falta por tiempo real con consulta de respaldo.
+### ✅ HND-125 · Cuentas abiertas
+Lista para retomarlas y aviso de pago de más (un cobro vencido pagado tarde); el pago de más de una persona no cubre a las demás.
+
+---
+
 ## FUTUROS FEATURES (backlog largo) `futuro`
 
 - **HND-100** Promociones y campañas (2x1, puntos dobles, happy hour) por negocio y de red.
@@ -208,8 +227,8 @@ Pendiente antes de producción:
 - **HND-111** Panel de analítica de la red (salud, cohortes, retención).
 - **HND-112** Asistente IA del negocio (del repo base: categorización y consultas en lenguaje natural).
 - **HND-113** Baja de cuenta y anonimización (LFPDPPP): la bitácora KYB es inmutable y bloquea borrar un negocio revisado o a su revisor. Definir cómo cumplir el derecho de cancelación (anonimizar datos personales conservando la auditoría).
-- **HND-114** Rechazo por documento: que la red marque qué documento específico debe corregirse (hoy el rechazo es del expediente completo y el motivo va en la nota).
+- **HND-114** ✅ Rechazo por documento: que la red marque qué documento específico debe corregirse. Hecho: al rechazar, `/red/$id` permite marcar documentos (`revisar_expediente(..., _documentos_rechazados)`, migración `20261215000200`); solo esos quedan "rechazado" y el dueño ve cuáles volver a subir.
 - **HND-115** Ajuste manual del pin: cuando Nominatim no encuentra la dirección (o solo ubica el código postal), que la red pueda mover el pin en el mapa. ✅ Hecho para `admin_red` en `/red/$id` ("Mover pin", server function `moverPin`, T8). El dueño no puede (lo bloquea `guard_business_write`); habilitarlo es decisión pendiente.
 - **HND-116** ✅ Vencer cobros en la base: hoy un cobro pendiente se muestra "Vencido" en pantalla a los 10 min, pero en la base sigue "pendiente". Un job (pg_cron) que lo marque `expirado`. Hecho: job pg_cron `vencer-cobros-pendientes` cada 5 min (migración `20261108040301`, aplicada).
   _Migración lista sin aplicar: `20261108040301_job_vencer_cobros.sql` (prueba `supabase/tests/job_vencer_cobros.sql`)._
-- **HND-117** Comisiones de Pey: registrar la comisión de cada cobro (`amountBreakdown.fee`) como egreso para que el saldo en Handle coincida con lo que llega al banco.
+- **HND-117** Comisiones de Pey: registrar la comisión de cada cobro (`amountBreakdown.fee`) como egreso para que el saldo en Handle coincida con lo que llega al banco. **En espera (2026-12-15):** según docs.pey.mx, la API de CoDi no cobra comisión por el momento y los webhooks de CoDi no traen campo de comisión (`fee` solo existe en links de pago con tarjeta).

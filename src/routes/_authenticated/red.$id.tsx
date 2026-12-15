@@ -14,7 +14,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { StatusBadge } from "@/components/status-badge";
 import { SelectorUbicacion } from "@/components/selector-ubicacion";
-import { CATEGORIAS, DOCUMENTOS } from "@/lib/kyb";
+import { CATEGORIAS, DOCUMENTOS, type TipoDocumento } from "@/lib/kyb";
+import { Checkbox } from "@/components/ui/checkbox";
 import { abrirDocumento, documentosQuery } from "@/lib/negocio-data";
 import { revisarExpediente } from "@/lib/kyb.functions";
 import { marcarRecomendado, moverPin } from "@/lib/mapa.functions";
@@ -140,7 +141,9 @@ function RevisarExpediente() {
           {n.estado_kyb === "aprobado" && (
             <PanelUbicacion
               businessId={n.id}
-              guardada={n.lat != null && n.lng != null ? { lat: Number(n.lat), lng: Number(n.lng) } : null}
+              guardada={
+                n.lat != null && n.lng != null ? { lat: Number(n.lat), lng: Number(n.lng) } : null
+              }
             />
           )}
 
@@ -221,6 +224,8 @@ function PanelDeDecision({ businessId }: { businessId: string }) {
   const [notas, setNotas] = useState("");
   const [enCurso, setEnCurso] = useState<"aprobado" | "rechazado" | null>(null);
   const [errorNotas, setErrorNotas] = useState<string | null>(null);
+  // HND-114: documentos que el negocio debe corregir (solo cuentan al rechazar).
+  const [aCorregir, setACorregir] = useState<TipoDocumento[]>([]);
 
   async function decidir(decision: "aprobado" | "rechazado") {
     if (decision === "rechazado" && !notas.trim()) {
@@ -230,7 +235,14 @@ function PanelDeDecision({ businessId }: { businessId: string }) {
     setEnCurso(decision);
     try {
       const { ubicacion } = await revisarFn({
-        data: { businessId, decision, ...(notas.trim() ? { notas: notas.trim() } : {}) },
+        data: {
+          businessId,
+          decision,
+          ...(notas.trim() ? { notas: notas.trim() } : {}),
+          ...(decision === "rechazado" && aCorregir.length
+            ? { documentosRechazados: aCorregir }
+            : {}),
+        },
       });
       if (decision === "rechazado")
         toast.success("Expediente rechazado; el negocio verá el motivo.");
@@ -239,6 +251,7 @@ function PanelDeDecision({ businessId }: { businessId: string }) {
         toast.success("Negocio aprobado y ubicado de forma aproximada (por código postal).");
       else toast.success("Negocio aprobado y ubicado en el mapa.");
       setNotas("");
+      setACorregir([]);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["red-negocio", businessId] }),
         qc.invalidateQueries({ queryKey: ["kyb-documentos", businessId] }),
@@ -281,6 +294,24 @@ function PanelDeDecision({ businessId }: { businessId: string }) {
             </p>
           )}
         </div>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Documentos a corregir (si rechazas)</legend>
+          <p className="text-xs text-muted-foreground">
+            Marca los que el negocio debe volver a subir; los demás se quedan como están.
+          </p>
+          {DOCUMENTOS.map((d) => (
+            <label key={d.tipo} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                aria-label={`Corregir ${d.etiqueta}`}
+                checked={aCorregir.includes(d.tipo)}
+                onCheckedChange={(v) =>
+                  setACorregir((xs) => (v ? [...xs, d.tipo] : xs.filter((x) => x !== d.tipo)))
+                }
+              />
+              {d.etiqueta}
+            </label>
+          ))}
+        </fieldset>
         <div className="grid grid-cols-2 gap-2">
           <Button
             variant="outline"
@@ -289,10 +320,18 @@ function PanelDeDecision({ businessId }: { businessId: string }) {
           >
             {enCurso === "rechazado" ? <Loader2 className="animate-spin" /> : <X />} Rechazar
           </Button>
-          <Button disabled={enCurso !== null} onClick={() => void decidir("aprobado")}>
+          <Button
+            disabled={enCurso !== null || aCorregir.length > 0}
+            onClick={() => void decidir("aprobado")}
+          >
             {enCurso === "aprobado" ? <Loader2 className="animate-spin" /> : <Check />} Aprobar
           </Button>
         </div>
+        {aCorregir.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Para aprobar, quita las marcas de documentos.
+          </p>
+        )}
       </CardContent>
     </Card>
   );
@@ -368,7 +407,13 @@ function PanelRecomendado({
 }
 
 /** HND-115: la red corrige a mano dónde aparece el negocio en el mapa público. */
-function PanelUbicacion({ businessId, guardada }: { businessId: string; guardada: Coordenada | null }) {
+function PanelUbicacion({
+  businessId,
+  guardada,
+}: {
+  businessId: string;
+  guardada: Coordenada | null;
+}) {
   const qc = useQueryClient();
   const moverFn = useServerFn(moverPin);
   const [editando, setEditando] = useState(false);

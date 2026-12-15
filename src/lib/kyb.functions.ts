@@ -17,7 +17,18 @@ export const revisarExpediente = createServerFn({ method: "POST" })
         businessId: z.string().uuid(),
         decision: z.enum(["aprobado", "rechazado"]),
         notas: z.string().trim().max(1000).optional(),
+        // HND-114: documentos que el negocio debe corregir (solo al rechazar).
+        documentosRechazados: z
+          .array(
+            z.enum(["ine", "constancia_fiscal", "comprobante_domicilio", "titularidad_cuenta"]),
+          )
+          .max(4)
+          .optional(),
       })
+      .refine(
+        (d) => d.decision === "rechazado" || !d.documentosRechazados?.length,
+        "Para aprobar no se marcan documentos rechazados.",
+      )
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<{ ubicacion: Ubicacion | null }> => {
@@ -33,6 +44,9 @@ export const revisarExpediente = createServerFn({ method: "POST" })
       _business_id: data.businessId,
       _decision: data.decision,
       ...(data.notas ? { _notas: data.notas } : {}),
+      ...(data.documentosRechazados?.length
+        ? { _documentos_rechazados: data.documentosRechazados }
+        : {}),
     });
     if (error) throw new Error(error.message);
     if (data.decision === "rechazado") return { ubicacion: null };

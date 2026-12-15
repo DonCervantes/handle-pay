@@ -226,3 +226,45 @@ export function resumenCuenta(b: BorradorCuenta): ResumenCuenta {
     cuenta: Object.keys(errores).length ? null : cuenta,
   };
 }
+
+export type EstadoParte = "pagada" | "en_curso" | "por_cobrar";
+
+/** Estado de una persona en la cuenta abierta (vista split_bill_parts_resumen). */
+export function estadoParte(p: {
+  falta: number | string | null;
+  cobro_pendiente_id: string | null;
+}): EstadoParte {
+  if (!(Number(p.falta) > 0)) return "pagada";
+  return p.cobro_pendiente_id ? "en_curso" : "por_cobrar";
+}
+
+export type ProductoVendido = { nombre: string; cantidad: number; importe: number };
+
+/**
+ * Lo más vendido a partir de los renglones de cuentas pagadas. Agrupa por producto del
+ * catálogo y, si se escribió a mano, por nombre (sin mayúsculas ni espacios de más).
+ * Ordena por cantidad y luego por importe.
+ */
+export function masVendidos(
+  renglones: readonly {
+    product_id: string | null;
+    descripcion: string;
+    cantidad: number;
+    precio_unitario: number | string;
+  }[],
+  limite = 5,
+): ProductoVendido[] {
+  const grupos = new Map<string, { nombre: string; cantidad: number; centavos: number }>();
+  for (const r of renglones) {
+    const nombre = r.descripcion.trim().replace(/\s+/g, " ");
+    const clave = r.product_id ?? `libre:${nombre.toLocaleLowerCase("es-MX")}`;
+    const g = grupos.get(clave) ?? { nombre, cantidad: 0, centavos: 0 };
+    g.cantidad += r.cantidad;
+    g.centavos += Math.round(Number(r.precio_unitario) * 100) * r.cantidad;
+    grupos.set(clave, g);
+  }
+  return [...grupos.values()]
+    .sort((a, b) => b.cantidad - a.cantidad || b.centavos - a.centavos)
+    .slice(0, limite)
+    .map((g) => ({ nombre: g.nombre, cantidad: g.cantidad, importe: g.centavos / 100 }));
+}

@@ -1368,6 +1368,7 @@ export type Database = {
         Row: {
           bill_id: string | null
           cobro_pendiente_id: string | null
+          excedente: number | null
           falta: number | null
           id: string | null
           monto: number | null
@@ -1406,6 +1407,7 @@ export type Database = {
           cajero_id: string | null
           created_at: string | null
           estado: Database["public"]["Enums"]["estado_cuenta"] | null
+          excedente: number | null
           falta: number | null
           id: string | null
           modo: Database["public"]["Enums"]["modo_division"] | null
@@ -1526,6 +1528,7 @@ export type Database = {
         Args: {
           _business_id: string
           _decision: Database["public"]["Enums"]["decision_kyb"]
+          _documentos_rechazados?: Database["public"]["Enums"]["tipo_documento_kyb"][]
           _notas?: string
         }
         Returns: undefined

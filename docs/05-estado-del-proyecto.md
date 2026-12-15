@@ -1,6 +1,6 @@
 # Estado del proyecto Handle — traspaso para trabajo en paralelo
 
-**Última actualización:** 8 de noviembre de 2026
+**Última actualización:** 15 de diciembre de 2026
 **Qué es Handle:** cobros CoDi (vía Pey) + programa de puntos para changarros mexicanos (abarrotes, carnicerías, taquerías), con validación KYB de negocios, red de afiliados y mapa real.
 
 Lectura obligada antes de empezar, en este orden:
@@ -26,7 +26,7 @@ set -a; source .env; set +a; bun run test:e2e   # Playwright (solo PAYMENTS_PROV
 - **Base de datos:** Supabase, proyecto `handle-pey` (ref `eilyixikcuwukejtbjgo`). **Es una sola base compartida**: no hay copia local por persona (ver §6).
 - **Cobros:** `PAYMENTS_PROVIDER="mock"` (simulador, no mueve dinero) para desarrollar. `pey` usa la API real de Pey, que **no tiene sandbox**: cada cobro es dinero real.
 - **Login:** magic link por correo. El SMTP incluido de Supabase solo envía a miembros del equipo del proyecto Supabase. Para probar sin correo, usa la API admin `generate_link` con la service role y abre el enlace.
-- **Deploy:** queda para el final (Fase 6, Cloudflare). No tocar builds de producción antes.
+- **Deploy:** el sitio ya corre en Cloudflare Workers en modo `mock` (ver [`DEPLOY.md`](../DEPLOY.md)); el deploy es manual desde GitHub Actions.
 
 ---
 
@@ -34,31 +34,23 @@ set -a; source .env; set +a; bun run test:e2e   # Playwright (solo PAYMENTS_PROV
 
 | Fase | Tickets | Qué hay |
 |---|---|---|
-| 0 · Base | HND-001, 002, 003, 004 | Proyecto Supabase, esquema multi-tenant por `org_id`, RLS en todas las tablas, roles |
-| 1 · Acceso | HND-010, 011, 012, 013 | Magic link, 3 tipos de alta (dueño, cliente e invitación de equipo vía `team_invites`), permisos por rol en `src/lib/roles.ts`, bajas de equipo (inactivo + ban) |
-| 2 · KYB | HND-020 a 025 | Expediente del negocio en `/negocio`, 4 documentos en bucket privado `kyb`, revisión por `admin_red` en `/red`, geocodificación al aprobar |
-| 3 · Cobros | HND-030 a 035 | Cuenta CoDi del negocio, caja (`/caja`) con QR y push, webhooks firmados (Standard Webhooks) e idempotentes, conciliación atómica `registrar_pago_pey()`, consulta a Pey de respaldo, ventas del día |
+| 0 · Base | HND-001 a 005 | Proyecto Supabase, esquema multi-tenant por `org_id`, RLS en todas las tablas, roles, preset de Cloudflare |
+| 1 · Acceso | HND-010 a 013 | Magic link, 3 tipos de alta (dueño, cliente e invitación de equipo vía `team_invites`), permisos por rol en `src/lib/roles.ts`, bajas de equipo (inactivo + ban) |
+| 2 · KYB | HND-020 a 025, 114, 115 | Expediente en `/negocio`, 4 documentos en bucket privado `kyb`, revisión por `admin_red` en `/red` con **rechazo por documento** (HND-114), geocodificación al aprobar y pin movible por la red |
+| 3 · Cobros | HND-030 a 035, 116 | Cuenta CoDi, caja (`/caja`) con QR y push, webhooks firmados (Standard Webhooks) e idempotentes, conciliación atómica `registrar_pago_pey()`, consulta a Pey de respaldo, job que vence cobros, ventas del día |
+| 4 · Puntos | HND-040 a 045 | Reglas por negocio, acumulación y canje, niveles, vigencia por inactividad, monedero del cliente (`/monedero`) |
+| 5 · Mapa | HND-050 a 053 | `/mapa` y `/mapa/$id` públicos con `negocios_publicos()` (sin RFC, CURP ni datos bancarios), filtros, recomendados |
+| 6 · Lanzamiento | HND-060, 005 | Landing, logo de Handle Peyments, deploy en Cloudflare Workers (modo `mock`) |
+| 7 · Cuenta dividida | HND-120 a 125 | Catálogo de productos, armar cuenta en la caja (iguales, montos libres o por producto), cobro por persona (QR o push), avance en vivo, cuentas abiertas, aviso de pago de más, reporte "Lo más vendido" |
 
-**Verificación:**
-
-- Pruebas SQL dentro de transacciones que se revierten.
-- Pruebas E2E en navegador por rol.
-- Advisors de seguridad de Supabase sin hallazgos nuevos.
-- Vitest: 73 pruebas (incluye puntos y caja).
-
-**Pey real:**
-
-- **Probado:** API key, alta de cuenta bancaria (`ACTIVE`), QR real y consulta de pago.
-- **Sin resolver:** un pago real de $0.01 sale exitoso en el banco, pero Pey no lo registra. El reporte para soporte (`docs/soporte-pey-pago-no-registrado.md`) **no se versiona** porque trae datos de la cuenta bancaria; pídelo al dueño del proyecto. Handle mantiene el cobro como pendiente, que es lo correcto.
+**Verificación:** pruebas SQL en `supabase/tests/` (todas terminan en `ERROR: OK` y se revierten), Vitest (196 pruebas), `tsc` y revisión en navegador por rol.
 
 ---
 
-## 3. En curso: Fase 4 · Puntos (HND-040 a 045)
-
-### Reglas del programa (ya decididas)
+## 3. Reglas del programa de puntos
 
 - **Valor y uso:** 1 punto = $1 MXN de descuento, válido solo en el negocio donde se ganó. No es dinero: no se retira ni se transfiere, lo que lo deja fuera de la Ley Fintech.
-- **Cómo se gana:** sobre lo **pagado** (monto − descuento) × `porcentaje` de la regla × multiplicador del nivel, con tope opcional por compra.
+- **Cómo se gana:** sobre lo **pagado** (monto − descuento) × `porcentaje` de la regla × multiplicador del nivel, con tope opcional por compra. En pantalla se muestran enteros hacia abajo (`formatPuntos`).
 - **Niveles,** según compras pagadas en toda la red; el nivel nunca baja:
 
   | Nivel | Compras pagadas | Multiplicador |
@@ -67,146 +59,35 @@ set -a; source .env; set +a; bun run test:e2e   # Playwright (solo PAYMENTS_PROV
   | confianza | 5 | ×1.25 |
   | vip | 20 | ×1.5 |
 
-- **Canje:**
-  - Máximo `canje_max_porcentaje` de la compra (default 50%, máximo 90%); siempre queda algo que pagar por CoDi.
-  - Los puntos se **reservan** al crear el cobro y **se devuelven** si el cobro se cancela o vence.
-  - Si un pago llega tarde, se vuelven a descontar; si al cliente ya no le alcanzan, el negocio absorbe el descuento.
-- **Vigencia:** por inactividad. El saldo vence si el cliente pasa `vigencia_dias` sin movimientos en ese negocio.
+- **Canje:** máximo `canje_max_porcentaje` de la compra (default 50%, máximo 90%); los puntos se **reservan** al crear el cobro y **se devuelven** si se cancela o vence. Si un pago llega tarde, se vuelven a descontar; si ya no alcanzan, el negocio absorbe el descuento.
+- **Vigencia:** el saldo vence si el cliente pasa `vigencia_dias` sin movimientos en ese negocio.
 - **Escritura:** el ledger `point_transactions` es inmutable y solo lo escribe el servidor (service_role).
-
-### ✅ Hecho en Fase 4
-
-- [x] Migración `supabase/migrations/20261108020000_puntos_lealtad.sql`, **ya aplicada** en Supabase:
-  - `point_rules.canje_max_porcentaje`;
-  - `cliente_por_email()`;
-  - `aplicar_canje()`;
-  - `cerrar_cobro()` (cancela o vence y devuelve puntos);
-  - `vencer_cobros_pendientes()`;
-  - `expirar_puntos_inactivos()`;
-  - `multiplicador_nivel()` y `nivel_por_compras()`;
-  - `registrar_pago_pey()` reescrita para acumular puntos y subir de nivel.
-
-  Todas son solo para service_role.
-- [x] Prueba SQL de la migración con 10 escenarios, todos pasando: acumulación, tope, canje máximo, saldo insuficiente, devolución al cancelar, pago tardío, vencer cobros, subida de nivel, vencimiento por inactividad y permisos.
-- [x] Tipos actualizados en `src/integrations/supabase/types.ts`.
-- [x] `src/lib/puntos.ts`: lógica pura para vistas previas y validación (`puntosGanados`, `maximoCanje`, `siguienteNivel`, `erroresRegla`, `fechaVencimiento`, `NIVELES`), con pruebas en `src/test/puntos.test.ts`.
-
-- [x] **`src/lib/cobros.functions.ts`** (rama `fase-4-puntos`):
-  - `crearCobro` acepta `clienteEmail?` y `puntosCanje?`: liga al cliente con `cliente_por_email`, reserva con `aplicar_canje` y cobra en el proveedor **el neto**. Si el canje o el proveedor fallan, cierra con `cerrar_cobro(_estado: "cancelado")` (ya no hay `update` directo a `charges.estado`). Devuelve `monto`, `descuento`, `neto` y `puntosAGanar` (estimado).
-  - `cancelarCobro` usa `cerrar_cobro`; `estadoCaja` llama `vencer_cobros_pendientes(business_id)`; `verificarCobro` cierra como `expirado` tras 15 min sin pago (`cobroParaCerrar` en `codi.ts`).
-  - Nueva `buscarCliente({ email })` (roles de caja): solo busca (no crea), aplica `expirar_puntos_inactivos` y devuelve nombre, nivel, saldo en este negocio y regla activa.
-- [x] **Caja:** sección "Cliente (opcional)" con Buscar, "Usar puntos" con botón Máximo, resumen total / descuento / a cobrar con los puntos que ganará; `CobroEnCurso` muestra el neto y los puntos (al pagarse, los lee del ledger); `CobrosDeHoy` suma lo cobrado neto.
-- [x] **HND-040:** tarjeta "Programa de puntos" en `/negocio` (`src/components/programa-puntos.tsx`, solo gerencia), escribe `point_rules` con el cliente del navegador y valida con `erroresRegla`.
-- [x] **HND-044 / 045:** `/monedero` con `miMonedero()` (`src/lib/monedero.functions.ts`, rol `cliente`, admin client filtrado por su `customer_id`; solo expone `nombre_comercial` del negocio): nivel y compras para el siguiente, saldo por negocio con fecha de vencimiento e historial (últimos 50).
-- [x] Helpers puros con pruebas (`src/test/puntos-caja.test.ts`): `resumenCobro`, `errorCanje`, `cobradoNeto`, `saldosDelMonedero`, `cobroParaCerrar`. Vitest: 73 pruebas. `tsc --noEmit` y `vite build` sin errores.
-- [x] ✅ HND-040 a 045 marcados en el backlog.
-
-### ⏳ Falta en Fase 4
-
-1. **Verificación E2E en navegador en modo `mock`** (no se pudo hacer sin credenciales de Supabase):
-   - regla → cobro con cliente → pago simulado → puntos;
-   - cobro con canje → cancelar → devolución;
-   - monedero del cliente.
-2. **Decisiones abiertas** detectadas al revisar:
-   - `buscarCliente` deja que cualquier cajero confirme si un correo existe en la red y vea su nombre y nivel. Si preocupa la privacidad, devolver solo el saldo en este negocio.
-   - En modo `mock` la caja no llama `verificarCobro`, así que un cobro abandonado solo se vence al volver a abrir la caja (`estadoCaja`) o con el job de HND-116.
+- **Cuenta dividida:** sin puntos en esta versión (los participantes son anónimos).
 
 ---
 
-## 4. Lo que falta después
+## 4. Lo que falta
 
-### Fase 5 · Mapa (buena candidata para trabajar en paralelo)
+### Fase 6 · Antes de producción (no se puede hacer solo con código)
 
-No toca los archivos de la Fase 4.
-
-| Ticket | Qué es |
+| Ticket | Qué falta |
 |---|---|
-| HND-050 | Mapa público con MapLibre + OSM. Requiere una **vista pública sin RFC ni CURP**; hoy `businesses` solo lo lee su org o `admin_red` |
-| HND-051 | Filtro por categoría |
-| HND-052 | Perfil público del negocio |
-| HND-053 | Marcar negocio recomendado (`businesses.recomendado`, que solo puede cambiar `admin_red`) |
+| HND-061 | Datos del responsable (domicilio y correo) y **revisión legal** del aviso de privacidad y términos; luego `BORRADOR_LEGAL = false` en `src/lib/legal.ts` |
+| HND-062 | Supabase Auth (Site URL y Redirect URLs del dominio final), **SMTP propio**, webhook de Pey en el portal con su `PEY_WEBHOOK_SECRET`, pasar a `PAYMENTS_PROVIDER=pey`, **rotar llaves** (Pey y la secreta de Supabase), proveedor de teselas para el mapa, variables de GitHub (`VITE_*`, incluida `VITE_SITIO_URL`) |
 
-**Ya existe:**
+### Fase 7 · Cuenta dividida: cierre
 
-- `lat` y `lng` se llenan al aprobar el KYB (`src/lib/geocoding.server.ts`, Nominatim).
-- Si las coordenadas fallan, se usa el código postal.
+- **Prueba real con Pey:** un QR de $0.01 para una persona de una cuenta, pagado por el dueño desde su banco, para confirmar la conciliación con dinero real (el simulador ya pasa todo el flujo).
+- **Riesgo de costo (actualizado 2026-12-15):** la documentación pública de Pey ([docs.pey.mx](https://docs.pey.mx)) dice que su API de CoDi **no tiene costo por el momento** (sin comisión, sin cuota de alta ni plan mensual), así que dividir una cuenta en varios cobros hoy no le cuesta más al negocio. Confirmarlo con Pey antes de producción.
 
-#### Estado Fase 5 (rama `fase-5-mapa`, sin aplicar en la base)
+### HND-117 · Comisiones de Pey (en espera)
 
-Código listo de HND-050 a 053; **ningún ticket con ✅** hasta aplicar la migración y probar en navegador.
+Los webhooks de CoDi de Pey (`codi.qr.payment_received`, `codi.pn.payment_received`) **no traen ningún campo de comisión**; `amountBreakdown.fee` y `applicationFee` solo aparecen en los links de pago (tarjeta). Como Pey hoy no cobra por CoDi, no hay nada que registrar. Retomarlo si Pey empieza a cobrar o si se agregan pagos con tarjeta (HND-103).
 
-- **Migración** `supabase/migrations/20261108030000_mapa_publico.sql` (**NO aplicada**): función `negocios_publicos()` *security definer*, ejecutable por `anon` y `authenticated`. Lista blanca: `id`, `nombre_comercial`, `categoria`, `direccion`, `lat`, `lng`, `horario`, `recomendado` y `puntos_porcentaje` (regla de puntos activa), solo de negocios `aprobado` + `activo`. Nunca RFC, CURP, razón social, teléfono, CP, `org_id` ni datos bancarios. Se eligió función y no vista porque una vista con permisos del dueño es un error del advisor de Supabase.
-- **Prueba SQL:** `supabase/tests/mapa_publico.sql` (termina en `raise exception 'OK'`, se revierte). Cubre columnas expuestas, filtro aprobado/activo, que anon no lea `businesses`, que el dueño no se pueda recomendar, que la red sí y que un borrador no pueda ser recomendado.
-- **Tipos:** `negocios_publicos` agregado a mano en `src/integrations/supabase/types.ts`; **regenerarlos** después de aplicar.
-- **Rutas públicas:** `/mapa` (mapa + lista, filtros `?categoria=` y `?recomendados=true` en la URL) y `/mapa/$id` (perfil: categoría, dirección, cómo llegar, horario, promoción de puntos). Declaradas en `RUTAS_PUBLICAS` de `src/lib/roles.ts`; un test falla si una ruta fuera de `_authenticated` y `/api` no está declarada.
-- **MapLibre** se carga con `import()` dentro de un efecto (`src/components/mapa-negocios.tsx`): nunca corre en SSR. Teselas raster de `tile.openstreetmap.org` con atribución.
-- **HND-053:** server function `marcarRecomendado` (`src/lib/mapa.functions.ts`, `exigirRol(["admin_red"])` + RLS + trigger `guard_business_write`), con switch en `/red/$id` y estrella en `/red`. Recomendados: pin dorado con ★, primero en la lista y filtro "Recomendados".
-- **Lógica pura** en `src/lib/mapa.ts` con pruebas en `src/test/mapa.test.ts`.
+### Futuros (HND-100 a 113)
 
-**Para cerrar la fase:**
+Están en el backlog y necesitan decisiones de producto antes de construirse (promociones, puntos interoperables, reseñas, tarjeta, PWA, app nativa, multi-sucursal, reportes CFDI, crédito, KYC automático, notificaciones, analítica de red, asistente IA y baja de cuenta conforme a la LFPDPPP, HND-113).
 
-1. Avisar y aplicar la migración.
-2. Correr `supabase/tests/mapa_publico.sql`: debe responder `ERROR: OK`.
-3. Regenerar tipos y correr advisors. Es esperable un aviso por función *security definer* ejecutable por `anon`: es intencional.
-4. E2E: aprobar un negocio en `/red`, verlo en `/mapa` sin sesión, filtrar, abrir el perfil desde el pin, recomendarlo y ver la estrella.
-5. Marcar ✅ HND-050 a 053.
-
-**Decisiones abiertas:**
-
-- **Teléfono:** no se publica porque puede ser el celular personal del dueño. Si se quiere mostrar, que sea un campo aparte y opcional, como "teléfono público".
-- **`horario`:** no hay pantalla para capturarlo (la UI acepta texto o `{ "lun-sab": "8:00-21:00" }`).
-- **Dirección:** se publica la `direccion` del expediente, que es la del comprobante de domicilio **del negocio**. Hay que confirmar que nunca sea un domicilio particular.
-- **Teselas en producción:** con tráfico real hay que mover las teselas a un proveedor, porque la política de OSM limita el uso intensivo.
-
-### Fase 6 · Lanzamiento
-
-| Ticket | Qué es |
-|---|---|
-| HND-060 | Landing para changarros (contenido en [`03-landing.md`](03-landing.md)); sacar el logo de los assets de Lovable |
-| HND-061 | Aviso de privacidad y términos (LFPDPPP; los puntos no son dinero) |
-| HND-005 | Preset Cloudflare; verificar que ningún secreto entre al bundle |
-| HND-062 | Deploy: Site URL y Redirect URLs en Supabase, SMTP propio, webhook de Pey con su secreto, verificar un pago real y rotar llaves |
-
-### Fase 7 · Cuenta dividida (en evaluación, 2026-12-14)
-
-Idea: en la terminal de cobro, una cuenta se divide entre varias personas y se genera un cobro CoDi por participante. La terminal muestra quién ya pagó y cuánto falta, sin sumar comprobantes a mano. Reutiliza el motor actual: cada parte es un `charge` normal que se concilia con `registrar_pago_pey()`.
-
-**Decisiones tomadas:**
-
-- **Formas de dividir:** por producto, en partes iguales o por montos libres. El cajero elige en cada cuenta.
-- **Productos:** catálogo del negocio más captura libre en el momento. El catálogo va en una sección "Productos" de `/negocio`, editable en cualquier momento. **No va en el KYB**, porque el expediente se congela al enviarse a revisión. Se puede sugerir como paso opcional al terminar el alta.
-- **Cómo paga cada participante:** QR en la terminal o cobro a su celular (CoDi push); elige cada quien.
-- **Identificación:** participantes anónimos ("Persona 1, 2…"). El teléfono se usa solo para el cobro al celular y no se guarda. El modelo de datos debe permitir ligar después a clientes de Handle.
-- **Puntos de lealtad:** no aplican en cuentas divididas en esta versión (llegan con la liga a clientes de Handle).
-- **Si alguien no paga:** la cuenta se queda abierta hasta completarse. Si el cobro de un participante vence, se le genera uno nuevo por lo que le falta. La caja tiene una lista de "Cuentas abiertas".
-- **Tipo de negocio:** cualquiera. El nombre de la cuenta es texto libre ("Mesa 4", "Pastel de Lupita") y puede haber varias abiertas a la vez.
-
-**Por decidir antes de crear tickets:**
-
-- **Comisión de Pey por cobro:** dividir multiplica los cobros (una cuenta de $300 entre 5 son 5 cobros). Hay que confirmar si sigue conviniendo con montos chicos. Se relaciona con HND-117.
-- **Destino:** ¿demo con el simulador (`mock`) o producción con Pey real desde el inicio?
-- **Push sin sandbox:** el CoDi push solo se puede probar con Pey real y $0.01.
-
-**Tickets tentativos (numeración por confirmar):**
-
-| Ticket | Qué es |
-|---|---|
-| HND-120 | Modelo de datos: cuenta, partes (participantes) y renglones de producto, con RLS por `org_id`; cada parte apunta a un `charge` |
-| HND-121 | Catálogo de productos en `/negocio` (alta, precio, activo) |
-| HND-122 | Terminal: armar la cuenta (catálogo más captura libre) y elegir cómo dividir |
-| HND-123 | Cobro por participante: QR en pantalla o CoDi push por teléfono, sin guardar el número |
-| HND-124 | Avance en vivo: quién pagó y cuánto falta, conciliado por webhook o consulta a Pey |
-| HND-125 | Cuentas abiertas: lista en la caja y nuevo cobro cuando vence la parte de alguien |
-
-### Futuros (HND-100 a 117)
-
-Están en el backlog. Los que surgieron al construir:
-
-- **HND-113:** baja de cuenta y anonimización conforme a la LFPDPPP (`kyb_reviews` es inmutable).
-- **HND-114:** rechazo por documento.
-- **HND-115:** mover el pin a mano.
-- **HND-116:** job programado que llame `vencer_cobros_pendientes()` sin argumento. La función ya existe.
-- **HND-117:** registrar las comisiones de Pey.
 - **Facturas que se concilian solas (pospuesto el 2026-12-14):**
   - **Idea:** un cobro CoDi por factura. Cada pago actualiza el saldo de esa factura y detiene sus recordatorios.
   - **Pendiente de definir:**
@@ -216,15 +97,17 @@ Están en el backlog. Los que surgieron al construir:
     - canal y frecuencia de los recordatorios (WhatsApp, correo o SMS);
     - cómo se crean (a mano, importando XML o desde la API v1).
 
+### Decisiones abiertas
+
+- **Mapa:** el teléfono no se publica (puede ser el celular personal); la dirección publicada es la del comprobante del negocio: confirmar que nunca sea un domicilio particular; las teselas de OSM no son para tráfico de producción.
+- **`buscarCliente`:** un cajero puede confirmar si un correo existe en la red y ver nombre y nivel. Si preocupa la privacidad, devolver solo el saldo en ese negocio.
+- **Pin del mapa:** hoy solo la red lo mueve; el dueño no (`guard_business_write`).
+- **"Pagos a proveedores"** (`/pagos`): pantalla base sin alcance definido en el backlog.
+
 ### Pendientes fuera de tickets
 
-- **Seguimiento con soporte de Pey** del pago de $0.01 no registrado.
-- **Rotar dos llaves:** la secreta de Supabase y la API key de Pey (se compartieron por chat).
-- **"Pagos a proveedores"** (`/pagos`) es solo una pantalla base; su alcance no está definido en el backlog.
-- **Datos de prueba en la base:**
-  - usuario `duena-pey@handle-prueba.mx`;
-  - negocio "Tienda Prueba Pey" (aprobado, cuenta Pey ACTIVE);
-  - un cobro pendiente de $0.01.
+- **Seguimiento con soporte de Pey** del pago de $0.01 no registrado (noviembre). El reporte (`docs/soporte-pey-pago-no-registrado.md`) **no se versiona** porque trae datos bancarios.
+- **Datos de prueba en la base** (negocio "Tienda Prueba Pey", usuario `duena-pey@handle-prueba.mx`): cuentas divididas de prueba (Mesa 7, Mesa 8, Mesa 12, Cooperacha, "Prueba lo más vendido") con sus cobros e ingresos simulados. Borrarlos requiere autorización del dueño.
 
 ---
 
