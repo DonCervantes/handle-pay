@@ -1,0 +1,18 @@
+# Saltos de línea LF en todos los archivos de texto, también en Windows.
+# Los scripts con shebang (#!/usr/bin/env node) fallan con CRLF (Vitest y node),
+# y git con core.autocrlf=true los convertía al hacer checkout.
+* text=auto eol=lf
+
+# Binarios: nunca convertir.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.gif binary
+*.pdf binary
+*.wav binary
+*.mp3 binary
+*.mp4 binary
+*.woff binary
+*.woff2 binary
