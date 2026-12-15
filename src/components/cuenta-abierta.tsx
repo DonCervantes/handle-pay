@@ -51,12 +51,12 @@ export function CuentaAbierta({
       const [cuenta, partes] = await Promise.all([
         supabase
           .from("split_bills_resumen")
-          .select("nombre, total, pagado, falta, modo, asignado, estado")
+          .select("nombre, total, pagado, falta, modo, asignado, estado, excedente")
           .eq("id", cuentaId)
           .single(),
         supabase
           .from("split_bill_parts_resumen")
-          .select("id, numero, monto, pagado, falta, cobro_pendiente_id")
+          .select("id, numero, monto, pagado, falta, cobro_pendiente_id, excedente")
           .eq("bill_id", cuentaId)
           .order("numero"),
       ]);
@@ -131,6 +131,16 @@ export function CuentaAbierta({
             ¡Cuenta completa! Todos pagaron.
           </p>
         )}
+        {Number(cuenta.excedente) > 0 && (
+          <p
+            className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm"
+            role="alert"
+          >
+            Se cobraron {formatMXN(cuenta.excedente)} de más: alguien pagó un cobro que ya había
+            vencido. CoDi no hace devoluciones automáticas; devuélveselo en efectivo o por
+            transferencia.
+          </p>
+        )}
 
         <ul className="space-y-2">
           {partes.map((p) => (
@@ -173,6 +183,7 @@ type Parte = {
   pagado: number | null;
   falta: number | null;
   cobro_pendiente_id: string | null;
+  excedente: number | null;
 };
 
 function FilaPersona({
@@ -255,6 +266,9 @@ function FilaPersona({
             {formatMXN(parte.monto)}
             {Number(parte.pagado) > 0 && estado !== "pagada" && (
               <> · pagó {formatMXN(parte.pagado)}</>
+            )}
+            {Number(parte.excedente) > 0 && (
+              <span className="text-warning"> · pagó {formatMXN(parte.excedente)} de más</span>
             )}
           </p>
         </div>
@@ -382,3 +396,73 @@ function AgregarPersona({
     </div>
   );
 }
+
+/**
+ * HND-125: cuentas abiertas del negocio para retomarlas (RLS: su org). Se actualiza en
+ * tiempo real cuando cambia una cuenta.
+ */
+export function CuentasAbiertas({ onAbrir }: { onAbrir: (cuentaId: string) => void }) {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["cuentas-abiertas"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("split_bills_resumen")
+        .select("id, nombre, total, falta, personas, personas_pagadas, created_at")
+        .eq("estado", "abierta")
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) throw error;
+      return data;
+    },
+    refetchInterval: 15_000,
+  });
+
+  useEffect(() => {
+    const canal = supabase
+      .channel("cuentas-abiertas")
+      .on("postgres_changes", { event: "*", schema: "public", table: "split_bills" }, () =>
+        qc.invalidateQueries({ queryKey: ["cuentas-abiertas"] }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(canal);
+    };
+  }, [qc]);
+
+  const cuentas = q.data ?? [];
+  if (q.isPending || q.error || cuentas.length === 0) return null;
+  return (
+    <Card className="mb-4 shadow-card">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">Cuentas abiertas</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y">
+          {cuentas.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                onClick={() => onAbrir(c.id!)}
+                className="flex w-full items-center justify-between gap-3 py-2.5 text-left hover:opacity-80"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{c.nombre}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {c.personas_pagadas} de {c.personas} pagaron · {formatHora(c.created_at)}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-semibold tabular-nums">
+                  Falta {formatMXN(c.falta)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+const formatHora = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" }) : "";

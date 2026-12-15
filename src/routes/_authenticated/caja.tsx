@@ -24,7 +24,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/status-badge";
 import { ArmarCuenta } from "@/components/armar-cuenta";
-import { CuentaAbierta, cuentaKey, type CobroDePersona } from "@/components/cuenta-abierta";
+import {
+  CuentaAbierta,
+  CuentasAbiertas,
+  cuentaKey,
+  type CobroDePersona,
+} from "@/components/cuenta-abierta";
 import {
   buscarCliente,
   cancelarCobro,
@@ -182,7 +187,10 @@ function Caja() {
               onNueva={() => setCuentaAbierta(null)}
             />
           ) : (
-            <ArmarCuenta onCreada={setCuentaAbierta} />
+            <>
+              <CuentasAbiertas onAbrir={setCuentaAbierta} />
+              <ArmarCuenta onCreada={setCuentaAbierta} />
+            </>
           )}
         </>
       )}

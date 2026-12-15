@@ -61,6 +61,28 @@ Así se ha trabajado en este repo; síguela para que los dos trabajemos igual.
 
 ---
 
+## 2026-12-15 · HND-124 y HND-125: avance en vivo, cuentas abiertas y pago de más
+
+Trabajo local en la rama `hnd-123-cobro-por-persona` (commits locales; se sube todo junto al final).
+
+### Qué cambió
+
+- **HND-124 (avance en vivo):** quedó resuelto con HND-123. La cuenta abierta muestra Pagado y Falta y se actualiza por tiempo real, con consulta de respaldo cada 5 s y conciliación por webhook o por consulta a Pey.
+- **HND-125 (cuentas abiertas):** en la caja, pestaña "Cuenta dividida", hay una lista **"Cuentas abiertas"** con nombre, cuántas personas pagaron, hora y lo que falta. Un toque retoma la cuenta. El nuevo cobro para quien se le venció ya lo hace `crearCobro` desde HND-123.
+- **Pago de más (excedente):** migración `20261215000000_cuentas_abiertas_excedente.sql`. Las vistas de resumen agregan `excedente`. La cuenta y la persona muestran un aviso para devolverlo a mano, porque CoDi no hace devoluciones automáticas.
+- **Bug corregido:** migración `20261215000100_excedente_no_cierra_cuenta.sql`. El pago de más de una persona contaba como abono de las demás: "Falta" bajaba y la cuenta podía **cerrarse sola sin que todos pagaran**. Ahora cada persona aporta como máximo su parte (`least(pagado, monto)`), en la vista y en el trigger `cerrar_cuenta_si_completa`.
+
+### Cómo se verificó
+
+- `supabase/tests/cuentas_abiertas_excedente.sql`: "ERROR: OK". Incluye el caso del bug: el pago de más no cierra la cuenta; se cierra hasta que paga la persona que faltaba.
+- Navegador (celular): la lista muestra "Mesa 12", que se retoma con un toque. Con un pago tardío simulado aparece el aviso de $30 de más y "Falta" queda correcto ($60).
+
+### Pendiente
+
+- **Datos de prueba en la base** de "Tienda Prueba Pey": cuentas Mesa 7, Mesa 8, Mesa 12 y Cooperacha, con sus cobros e ingresos simulados. Borrarlos requiere autorización del dueño, porque son registros de pago.
+
+---
+
 ## 2026-12-14 · HND-123: cobro por persona en la cuenta dividida (rama `hnd-123-cobro-por-persona`)
 
 Sin migraciones nuevas: reutiliza `charges.split_part_id` y los triggers de HND-120.
