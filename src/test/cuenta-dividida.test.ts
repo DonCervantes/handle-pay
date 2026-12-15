@@ -4,6 +4,7 @@ import {
   asignarPersona,
   cambiarCantidad,
   estadoParte,
+  masVendidos,
   partesPorProducto,
   repartirIguales,
   resumenCuenta,
@@ -173,5 +174,37 @@ describe("estadoParte", () => {
     expect(estadoParte({ falta: 0, cobro_pendiente_id: "x" })).toBe("pagada");
     expect(estadoParte({ falta: "33.33", cobro_pendiente_id: "x" })).toBe("en_curso");
     expect(estadoParte({ falta: 33.33, cobro_pendiente_id: null })).toBe("por_cobrar");
+  });
+});
+
+describe("masVendidos", () => {
+  it("agrupa por producto y por nombre escrito a mano", () => {
+    const r = masVendidos([
+      {
+        product_id: "p-taco",
+        descripcion: "Taco de pastor",
+        cantidad: 3,
+        precio_unitario: "25.00",
+      },
+      { product_id: "p-taco", descripcion: "Taco de pastor", cantidad: 2, precio_unitario: 25 },
+      { product_id: null, descripcion: "Agua  de horchata", cantidad: 1, precio_unitario: 20 },
+      { product_id: null, descripcion: "agua de horchata", cantidad: 2, precio_unitario: 20 },
+      { product_id: "p-ref", descripcion: "Refresco", cantidad: 3, precio_unitario: 30 },
+    ]);
+    expect(r).toEqual([
+      { nombre: "Taco de pastor", cantidad: 5, importe: 125 },
+      { nombre: "Refresco", cantidad: 3, importe: 90 },
+      { nombre: "Agua de horchata", cantidad: 3, importe: 60 },
+    ]);
+  });
+  it("respeta el límite y no truena sin datos", () => {
+    expect(masVendidos([])).toEqual([]);
+    const muchos = Array.from({ length: 8 }, (_, i) => ({
+      product_id: `p${i}`,
+      descripcion: `P${i}`,
+      cantidad: i + 1,
+      precio_unitario: 1,
+    }));
+    expect(masVendidos(muchos, 3).map((p) => p.nombre)).toEqual(["P7", "P6", "P5"]);
   });
 });

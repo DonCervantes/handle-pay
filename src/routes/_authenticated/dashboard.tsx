@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvisoExpediente } from "@/components/aviso-expediente";
+import { MasVendidos } from "@/components/mas-vendidos";
 import { formatMXN } from "@/lib/format";
 import { formatPuntos } from "@/lib/puntos";
 import { pageMeta } from "@/lib/metadata";
@@ -293,6 +294,7 @@ function Contenido({
           </CardContent>
         </Card>
       </div>
+      <MasVendidos />
     </div>
   );
 }
