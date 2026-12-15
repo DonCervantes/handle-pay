@@ -181,11 +181,13 @@ Idea: en la terminal de cobro, una cuenta se divide entre varias personas y se g
 - **Si alguien no paga:** la cuenta se queda abierta hasta completarse. Si el cobro de un participante vence, se le genera uno nuevo por lo que le falta. La caja tiene una lista de "Cuentas abiertas".
 - **Tipo de negocio:** cualquiera. El nombre de la cuenta es texto libre ("Mesa 4", "Pastel de Lupita") y puede haber varias abiertas a la vez.
 
-**Por decidir antes de crear tickets:**
+**Decisiones y riesgos abiertos (2026-12-14):**
 
-- **Comisión de Pey por cobro:** dividir multiplica los cobros (una cuenta de $300 entre 5 son 5 cobros). Hay que confirmar si sigue conviniendo con montos chicos. Se relaciona con HND-117.
-- **Destino:** ¿demo con el simulador (`mock`) o producción con Pey real desde el inicio?
+- **Destino:** producción con Pey real (decidido). El simulador (`mock`) se sigue usando para desarrollo.
+- **Riesgo · comisión de Pey por cobro:** sin definir; depende del modelo de negocio, que aún no está armado. Dividir multiplica los cobros (una cuenta de $300 entre 5 son 5 cobros), así que con una cuota fija por cobro una cuenta chica dividida puede costarle más al negocio. Se relaciona con HND-117.
 - **Push sin sandbox:** el CoDi push solo se puede probar con Pey real y $0.01.
+
+**Estado:** HND-120, 121 y 122 en `main`. HND-123 (cobro por persona) en PR.
 
 **Tickets tentativos (numeración por confirmar):**
 

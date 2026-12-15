@@ -226,3 +226,14 @@ export function resumenCuenta(b: BorradorCuenta): ResumenCuenta {
     cuenta: Object.keys(errores).length ? null : cuenta,
   };
 }
+
+export type EstadoParte = "pagada" | "en_curso" | "por_cobrar";
+
+/** Estado de una persona en la cuenta abierta (vista split_bill_parts_resumen). */
+export function estadoParte(p: {
+  falta: number | string | null;
+  cobro_pendiente_id: string | null;
+}): EstadoParte {
+  if (!(Number(p.falta) > 0)) return "pagada";
+  return p.cobro_pendiente_id ? "en_curso" : "por_cobrar";
+}

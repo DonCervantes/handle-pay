@@ -3,6 +3,7 @@ import {
   agregarDelCatalogo,
   asignarPersona,
   cambiarCantidad,
+  estadoParte,
   partesPorProducto,
   repartirIguales,
   resumenCuenta,
@@ -163,5 +164,14 @@ describe("resumenCuenta", () => {
   it("en iguales no manda persona aunque el renglón la tenga", () => {
     const r = resumenCuenta(borrador({ renglones: [renglon({ persona: 1 })] }));
     expect(r.cuenta?.productos?.[0]).not.toHaveProperty("persona");
+  });
+});
+
+describe("estadoParte", () => {
+  it("pagada, en curso o por cobrar", () => {
+    expect(estadoParte({ falta: "0.00", cobro_pendiente_id: null })).toBe("pagada");
+    expect(estadoParte({ falta: 0, cobro_pendiente_id: "x" })).toBe("pagada");
+    expect(estadoParte({ falta: "33.33", cobro_pendiente_id: "x" })).toBe("en_curso");
+    expect(estadoParte({ falta: 33.33, cobro_pendiente_id: null })).toBe("por_cobrar");
   });
 });

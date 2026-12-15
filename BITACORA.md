@@ -61,6 +61,44 @@ Así se ha trabajado en este repo; síguela para que los dos trabajemos igual.
 
 ---
 
+## 2026-12-14 · HND-123: cobro por persona en la cuenta dividida (rama `hnd-123-cobro-por-persona`)
+
+Sin migraciones nuevas: reutiliza `charges.split_part_id` y los triggers de HND-120.
+
+### Qué cambió
+
+- **`crearCobro`** (`src/lib/cobros.functions.ts`) acepta `splitPartId`. No admite cliente ni puntos en ese caso.
+  - `prepararCobroDeParte` revisa que la persona sea de la org, que la cuenta siga abierta y que le falte pagar.
+  - Si la persona tiene un cobro pendiente ya vencido, lo cierra con `cerrar_cobro`; si sigue vigente, avisa.
+  - El concepto CoDi es "Persona N · Cuenta". Va primero porque CoDi recorta a 40 caracteres.
+  - Los errores del trigger (23514) y del cobro pendiente duplicado (23505) se muestran al cajero.
+- **`agregarParteCuenta`** (`src/lib/cuentas.functions.ts`): en montos libres agrega una persona con su monto (`agregar_parte_cuenta`, service_role).
+- **Cuenta abierta** (`src/components/cuenta-abierta.tsx`):
+  - totales de Pagado y Falta, y por persona "Pagó", "Cobro en curso" o "Falta $X";
+  - botones de **Código QR** y **A su celular**;
+  - "Cancelar cobro" para un cobro que quedó en curso;
+  - en montos libres, "Otra persona" y "Que la siguiente persona ponga todo lo que falta";
+  - se actualiza en tiempo real (charges y split_bills), con consulta de respaldo cada 5 s.
+- **Caja** (`/caja`): el cobro de una persona usa la misma pantalla de cobro en curso, que conserva QR, verificación con Pey, cancelar y simular. Muestra "Persona N · Cuenta" y el botón **"Volver a la cuenta"**. La cuenta se cierra sola en la base cuando todos pagan.
+- **`estadoParte`** en `src/lib/cuenta-dividida.ts`, con su prueba.
+
+### Cómo se verificó
+
+- `tsc` sin errores; `vitest`: 194 pruebas pasan.
+- **Navegador, tamaño celular y simulador:**
+  - "Mesa 8" de $100 entre 2: QR de la persona 1, cancelar y volver a la cuenta; QR otra vez y simular el pago; persona 2 al celular y simular el pago. Terminó en **"¡Cuenta completa!"** y `split_bills.estado = 'pagada'` con fecha;
+  - "Cooperacha" de $60 por montos libres: agregar $40, intentar $30 (la base responde "Solo faltan $20.00 por repartir") y completar con el botón de todo lo que falta.
+
+### Pendiente / riesgos
+
+- **Prueba real con Pey de $0.01:** ver el resultado abajo, o la siguiente entrada si se hace después.
+- **Riesgo · comisión de Pey por cobro:** sin definir hasta tener el modelo de negocio (ver `docs/05`).
+- **HND-125:**
+  - lista de cuentas abiertas para retomarlas. Hoy, si se recarga la caja, la cuenta queda guardada pero no hay pantalla para volver a ella;
+  - pago tarde de un cobro vencido, que puede dejar excedente en una persona.
+
+---
+
 ## 2026-12-14 · HND-122: armar la cuenta dividida en la caja (rama `hnd-122-armar-cuenta`)
 
 Sale de la rama de HND-121 (PR #9), que a su vez sale de HND-120 (PR #8).

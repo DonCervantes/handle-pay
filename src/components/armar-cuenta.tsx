@@ -1,11 +1,10 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, Loader2, Minus, Plus, Trash2, UsersRound } from "lucide-react";
+import { Loader2, Minus, Plus, Trash2, UsersRound } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { catalogoCajaQuery } from "@/lib/catalogo-data";
@@ -453,90 +452,5 @@ function Vista({
         </p>
       )}
     </div>
-  );
-}
-
-/** Cuenta recién abierta: cuánto le toca a cada persona (RLS: su org). */
-export function CuentaAbierta({ cuentaId, onNueva }: { cuentaId: string; onNueva: () => void }) {
-  const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: ["cuenta-dividida", cuentaId],
-    queryFn: async () => {
-      const [cuenta, partes] = await Promise.all([
-        supabase
-          .from("split_bills_resumen")
-          .select("nombre, total, falta, modo, asignado")
-          .eq("id", cuentaId)
-          .single(),
-        supabase
-          .from("split_bill_parts_resumen")
-          .select("id, numero, monto, falta")
-          .eq("bill_id", cuentaId)
-          .order("numero"),
-      ]);
-      if (cuenta.error) throw cuenta.error;
-      if (partes.error) throw partes.error;
-      return { cuenta: cuenta.data, partes: partes.data };
-    },
-  });
-
-  if (q.isPending) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Abriendo la cuenta…
-      </p>
-    );
-  }
-  if (q.error || !q.data) {
-    return (
-      <p className="text-sm text-destructive">No pudimos cargar la cuenta. Recarga la página.</p>
-    );
-  }
-  const { cuenta, partes } = q.data;
-  const sinRepartir = Number(cuenta.total) - Number(cuenta.asignado);
-
-  return (
-    <Card className="shadow-card">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <CheckCircle2 className="size-5 text-success" /> Cuenta abierta: {cuenta.nombre}
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          {MODOS[cuenta.modo as ModoDivision].nombre} · Total {formatMXN(cuenta.total)}
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <ul className="divide-y rounded-md border">
-          {partes.map((p) => (
-            <li key={p.id} className="flex justify-between px-3 py-2 text-sm">
-              <span>Persona {p.numero}</span>
-              <span className="font-medium tabular-nums">{formatMXN(p.monto)}</span>
-            </li>
-          ))}
-          {partes.length === 0 && (
-            <li className="px-3 py-2 text-sm text-muted-foreground">Aún nadie dice cuánto pone.</li>
-          )}
-        </ul>
-        {sinRepartir > 0.005 && (
-          <p className="text-sm text-muted-foreground">
-            Falta por repartir: {formatMXN(sinRepartir)}
-          </p>
-        )}
-        <p className="rounded-md bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-          La cuenta quedó guardada. El cobro por persona (QR o a su celular) llega en la siguiente
-          actualización de la caja.
-        </p>
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={() => {
-            void qc.invalidateQueries({ queryKey: ["cuenta-dividida", cuentaId] });
-            onNueva();
-          }}
-        >
-          Armar otra cuenta
-        </Button>
-      </CardContent>
-    </Card>
   );
 }
