@@ -3,6 +3,8 @@
 import { Composition, type CalculateMetadataFunction } from "remotion";
 import { HandleDemo } from "./HandleDemo";
 import { duracionEscena, FPS, type PropsVideo, segundosAFrames } from "./plan";
+import { Lanzamiento } from "./lanzamiento/Lanzamiento";
+import { DURACION_LANZAMIENTO, FPS_LANZAMIENTO } from "./lanzamiento/guion";
 
 const calcular: CalculateMetadataFunction<PropsVideo> = ({ props }) => ({
   durationInFrames: Math.max(
@@ -18,7 +20,17 @@ const PORDEFECTO: PropsVideo = {
 
 export function RemotionRoot() {
   return (
-    <Composition
+    <>
+      {/* Lanzamiento para historias de Instagram (vertical); ver lanzamiento/render.mjs. */}
+      <Composition
+        id="Lanzamiento"
+        component={Lanzamiento}
+        width={1080}
+        height={1920}
+        fps={FPS_LANZAMIENTO}
+        durationInFrames={FPS_LANZAMIENTO * DURACION_LANZAMIENTO}
+      />
+      <Composition
       id="HandleDemo"
       component={HandleDemo}
       width={1920}
@@ -27,6 +39,7 @@ export function RemotionRoot() {
       durationInFrames={FPS * 10}
       defaultProps={PORDEFECTO}
       calculateMetadata={calcular}
-    />
+      />
+    </>
   );
 }
