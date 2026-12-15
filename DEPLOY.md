@@ -67,6 +67,7 @@ En el repo → Settings → Secrets and variables → Actions:
 | Variable | `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` (pública por diseño) |
 | Variable | `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` (pública por diseño) |
 | Variable | `VITE_SUPABASE_PROJECT_ID` | `<ref>` |
+| Variable | `VITE_SITIO_URL` | Dominio público, sin diagonal final (para la imagen al compartir en redes). Opcional |
 
 Las `VITE_*` se **inyectan al compilar** en el JS del navegador; nunca pongas ahí la llave secreta.
 Los secretos del Worker **no** van en GitHub: se suben con el paso 5.
