@@ -1528,6 +1528,7 @@ export type Database = {
         Args: {
           _business_id: string
           _decision: Database["public"]["Enums"]["decision_kyb"]
+          _documentos_rechazados?: Database["public"]["Enums"]["tipo_documento_kyb"][]
           _notas?: string
         }
         Returns: undefined
