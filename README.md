@@ -1,12 +1,11 @@
 <div align="center">
 
-# Handle
+<img src="public/handle-logo.png" alt="Handle Peyments" width="360" />
 
-**El ERP ligero para PyMEs de LATAM — con pagos on-chain e IA.**
+**El cobro de tu changarro, en tu mano.**
 
-Gestiona clientes, colaboradores, finanzas y pagos a proveedores en una sola plataforma, potenciada por agentes de IA (Groq) y rieles de pago en stablecoin sobre Stellar.
-
-`Hecho para PyMEs de México` · `Web3 invisible` · `IA nativa`
+Cobros con CoDi desde el celular, cuentas divididas, puntos de lealtad y un mapa de negocios
+para la tiendita, la carnicería y la taquería de México.
 
 **🌐 Pruébalo en vivo:** [handle-pay.cruzcervantesdanieladrianelias.workers.dev](https://handle-pay.cruzcervantesdanieladrianelias.workers.dev) · [Mapa de changarros](https://handle-pay.cruzcervantesdanieladrianelias.workers.dev/mapa)
 
@@ -16,98 +15,59 @@ Gestiona clientes, colaboradores, finanzas y pagos a proveedores en una sola pla
 
 ---
 
-## 🎯 ¿Qué es Handle?
+## ¿Qué es Handle?
 
-Las PyMEs en México y LATAM operan con herramientas fragmentadas (Excel, WhatsApp, apps de banco, nóminas en papel) y no tienen presupuesto para ERPs caros ni para personal administrativo extenso. **Handle** es el sistema operativo administrativo de la PyME latina: una sola plataforma que unifica la gestión *end-to-end* del negocio, abarata y acelera los pagos a proveedores con stablecoins, y automatiza tareas repetitivas con IA.
+Los changarros cobran en efectivo o con terminales de tarjeta que cuestan renta y comisión.
+**Handle** convierte el celular del negocio en su terminal de cobro con **CoDi** (el sistema de
+pagos del Banco de México, vía [Pey](https://docs.pey.mx)): el cliente paga desde la app de su
+banco y el dinero llega directo a la cuenta del negocio. Encima de eso, Handle le da al negocio
+herramientas para que sus clientes regresen.
 
-Este repositorio es el MVP construido para un **hackathon**.
+## ✨ Qué puede hacer
 
-## ✨ Módulos
-
-| Módulo | Qué hace |
+| | |
 |---|---|
-| 📊 **Finanzas** | Ingresos/egresos, dashboard de flujo de caja, saldos por cuenta, formato MXN. Asistente de IA que responde preguntas sobre tus finanzas. |
-| 💸 **Pagos a proveedores (on-chain)** | Órdenes de pago liquidadas **en Stellar testnet** (XLM). Cuenta custodia por organización, cotización MXN→token, hash verificable en el explorer y registro automático del egreso. |
-| 👥 **CRM / Clientes** | Cartera de clientes con contactos, estado de cuenta y saldos por cobrar. |
-| 🧑‍💼 **RH / Colaboradores** | Directorio de personas (tipo Buk). Nómina y vacaciones en roadmap. |
-| 🤖 **IA (Groq)** | Asistente financiero en lenguaje natural y auto-categorización de transacciones. |
-| 🔗 **Automatización (n8n)** | Webhook `payment.confirmed` al confirmarse un pago, para disparar flujos externos. |
-| 🧩 **API para desarrolladores** | API REST (`/api/v1/...`) con API keys para que otras empresas integren Handle en sus flujos. |
+| 💸 **Cobrar con CoDi** | Código QR en pantalla o solicitud de pago al celular del cliente. Cada pago se concilia solo (webhook firmado de Pey, con consulta de respaldo). |
+| 🧾 **Cuenta dividida** *(nuevo)* | Divide una cuenta en partes iguales, por montos libres o por producto. Cada persona paga lo suyo y la caja muestra quién pagó y cuánto falta, sin sumar comprobantes a mano. |
+| 📦 **Catálogo de productos** | El dueño da de alta sus productos y precios; la caja los toca para armar la cuenta. Reporte de lo más vendido. |
+| 🎁 **Puntos de lealtad** | Los clientes ganan puntos en cada compra y los usan como descuento en ese negocio; niveles nuevo, de confianza y VIP. Los puntos no son dinero. |
+| 🗺️ **Mapa de changarros** | Mapa público con los negocios de la red, filtros por categoría y recomendados. Nunca publica datos fiscales ni bancarios. |
+| ✅ **Red y verificación (KYB)** | El negocio sube su expediente; la red Handle lo revisa, aprueba o pide corregir documentos específicos. |
+| 📊 **Resumen del negocio** | Ventas de hoy, cobros, puntos y clientes que regresan. |
 
-## 🛠️ Stack técnico
+## 🛠️ Stack
 
-- **Frontend:** React + TanStack Start + TypeScript + Tailwind CSS + shadcn/ui
-- **Backend:** Supabase (PostgreSQL + Auth + RLS) y **server functions** de TanStack Start
-- **Blockchain:** Stellar (testnet) vía `@stellar/stellar-base` + Horizon
-- **Stablecoin / ramp:** abstracción `QuoteProvider` (MXN→token), lista para **Etherfuse** (MXNe/USDC)
-- **IA:** Groq (API OpenAI-compatible) con selección automática de modelo disponible
-- **Automatización:** n8n (webhooks)
-- **Construido con:** Lovable
+- **App:** TanStack Start (React 19, TypeScript, Vite) + Tailwind CSS + shadcn/ui, con Bun.
+- **Datos:** Supabase (PostgreSQL + Auth + Storage). Multi-tenant por `org_id` con RLS en todas las tablas; las operaciones de dinero y puntos son funciones SQL atómicas.
+- **Pagos:** Pey (CoDi) detrás de la interfaz `ProveedorPagos`, con un simulador para desarrollar (`PAYMENTS_PROVIDER=mock`).
+- **Mapa:** MapLibre + OpenStreetMap; geocodificación con Nominatim.
+- **Deploy:** Cloudflare Workers (Nitro).
 
-## 🏗️ Arquitectura
+## 🚀 Cómo correrlo en local
 
-```mermaid
-flowchart TD
-    UI["Frontend (React / TanStack Start)"]
-    subgraph Backend
-      SF["Server Functions"]
-      DB[("Supabase Postgres + RLS")]
-    end
-    Stellar["Stellar Horizon (testnet)"]
-    Groq["Groq API"]
-    N8N["n8n (webhooks)"]
-    API["Handle API v1"]
-
-    UI --> SF
-    SF --> DB
-    SF -->|firma y envía tx| Stellar
-    SF -->|asistente / categorías| Groq
-    SF -->|payment.confirmed| N8N
-    API --> DB
+```bash
+bun install
+cp .env.example .env     # pide los valores al dueño del proyecto (nunca se versionan)
+bun run dev              # http://localhost:8080
+bun run test             # Vitest
 ```
 
-**Seguridad:** Row Level Security por `org_id` en todas las tablas (multi-tenant). Las llaves secretas (cuenta custodia Stellar, API keys de proveedores externos) viven **solo del lado servidor**, nunca en el cliente.
+Usa `PAYMENTS_PROVIDER="mock"` para desarrollar: los cobros se simulan y no se mueve dinero.
+Pey no tiene sandbox, así que `pey` cobra dinero real.
 
-## 📦 Modelo de datos (principal)
+## 📚 Documentación
 
-`organizations` · `profiles` · `clients` · `client_contacts` · `employees` · `leave_requests` · `accounts` · `transactions` · `suppliers` · `payments` · `org_wallets` · `agent_runs` · `api_keys`
-
-## 🔑 Variables de entorno / secretos
-
-Configurar en el proyecto (Supabase / Lovable secrets):
-
-| Secreto | Descripción |
+| Documento | Para qué |
 |---|---|
-| `GROQ_API_KEY` | Clave de Groq (console.groq.com) para el asistente y la categorización de IA |
-| `N8N_WEBHOOK_URL` | URL de producción del webhook de n8n (opcional; fail-safe si no está) |
-| `GROQ_MODEL` | *(Opcional)* modelo de Groq a usar; por defecto se elige uno disponible para la clave |
-
-> La cotización MXN→token usa un stub configurable (p. ej. 1 XLM = 6 MXN) con un `TODO` marcado para integrar **Etherfuse** cuando se tenga la API key sandbox.
-
-## 🚀 Flujo estrella (demo)
-
-1. Crear orden de pago a proveedor (monto en MXN) → se cotiza a token.
-2. **Confirmar y enviar** → transacción real firmada y enviada en **Stellar testnet**.
-3. Ver el pago **Confirmado** con hash y enlace al explorer.
-4. El egreso se registra automáticamente en Finanzas y el saldo se actualiza.
-5. Se dispara el webhook `payment.confirmed` hacia n8n.
-
-> 💡 Para el demo: usa el botón **"Generar wallet de prueba"** en un proveedor para crear una cuenta testnet real y fondeada antes de pagarle.
-
-## 🗺️ Roadmap
-
-- Integración real de **Etherfuse** (MXNe/USDC) para on/off-ramp
-- Login con **Privy** (onboarding sin fricción)
-- Voz con **ElevenLabs** y gestión de tareas con **Linear**
-- Nómina con timbrado CFDI (SAT), conciliación bancaria, mainnet y app móvil
-- Endpoints `POST /api/v1/payments` y `GET /api/v1/clients` completos
-
-## 👥 Equipo
-
-Proyecto desarrollado para hackathon. Basado en la visión de Handle (https://handle-fi.vercel.app/).
+| [`docs/05-estado-del-proyecto.md`](docs/05-estado-del-proyecto.md) | **Empieza aquí:** qué está hecho, qué falta y cómo trabajar en paralelo |
+| [`AGENTS.md`](AGENTS.md) | Reglas de arquitectura que no se rompen |
+| [`docs/04-backlog-tickets.md`](docs/04-backlog-tickets.md) | Tickets HND-### con su criterio de aceptación |
+| [`docs/00-PRD.md`](docs/00-PRD.md) · [`01-TDR.md`](docs/01-TDR.md) · [`02-arquitectura-backend.md`](docs/02-arquitectura-backend.md) | Producto, decisiones técnicas y backend |
+| [`DEPLOY.md`](DEPLOY.md) | Cómo desplegar a Cloudflare |
+| [`BITACORA.md`](BITACORA.md) | Registro de cambios, lo más reciente arriba |
 
 ---
 
 <div align="center">
-<sub>Handle — Toda tu operación, en una sola mano.</sub>
+<sub>Handle Peyments — el cobro de tu changarro, en tu mano.</sub>
 </div>

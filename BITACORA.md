@@ -61,6 +61,36 @@ Así se ha trabajado en este repo; síguela para que los dos trabajemos igual.
 
 ---
 
+## 2026-12-15 · HND-114, "Lo más vendido", HND-117 en espera y deuda técnica
+
+Trabajo local en la rama `hnd-123-cobro-por-persona` (commits locales; se sube todo junto al final).
+
+### Qué cambió
+
+- **HND-114 (rechazo por documento):** migración `20261215000200_rechazo_por_documento.sql`.
+  - `revisar_expediente` acepta `_documentos_rechazados` (opcional; la llamada de 3 argumentos sigue funcionando) y no deja aprobar con documentos marcados.
+  - En `/red/$id`, casillas "Documentos a corregir"; "Aprobar" se desactiva si hay alguno marcado.
+  - En `/negocio`, el dueño ve "Vuelve a subir: …".
+- **Reporte "Lo más vendido"** en `/dashboard`: renglones de cuentas divididas pagadas en 30 días, agrupados por producto (`masVendidos` en `src/lib/cuenta-dividida.ts`, con pruebas).
+- **HND-117 en espera:** según docs.pey.mx, la API de CoDi no cobra comisión por el momento. Los webhooks de CoDi no traen campo de comisión (`amountBreakdown.fee` y `applicationFee` solo existen en links de pago con tarjeta). No hay nada que registrar todavía.
+- **Deuda técnica:**
+  - `.gitattributes` con LF para todo el texto: se acaban los cambios fantasma en `scripts/*.mjs` en Windows;
+  - `prod:secretos` funciona en Windows (`shell` para `npx.cmd`);
+  - `og:image` con dirección completa vía `VITE_SITIO_URL`, agregada al ejemplo de producción, al workflow de deploy y a `DEPLOY.md`;
+  - README reescrito (ya no describe el ERP con Stellar);
+  - `docs/05-estado-del-proyecto.md` y el backlog al día.
+
+### Cómo se verificó
+
+- **SQL:** `supabase/tests/rechazo_por_documento.sql` → "ERROR: OK".
+- **Navegador:**
+  - panel de la red con la cuenta demo, sin enviar ninguna decisión: las casillas tienen nombre accesible y bloquean "Aprobar";
+  - "Lo más vendido" con una cuenta de prueba pagada.
+- **Código:** Vitest 196/196 y `tsc` sin errores.
+- **Script:** `prod:secretos` en simulación y `npx` con `shell` en Windows.
+
+---
+
 ## 2026-12-15 · HND-124 y HND-125: avance en vivo, cuentas abiertas y pago de más
 
 Trabajo local en la rama `hnd-123-cobro-por-persona` (commits locales; se sube todo junto al final).
